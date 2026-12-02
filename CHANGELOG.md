@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.32.0 – 2026-12-02 (stable)
+
+- **Follow the teacher (with filter_algorithm 2.21):** the runner reports the step of its run (position) and can show a
+  run up to a given step (follow), and the student workspace can show the teacher's algorithm in place of the
+  student's copy without touching it (liveTarget); Take a copy keeps it.
+
 ## 2.31.0 – 2026-11-25 (stable)
 
 - **Typed expected output:** each test of an exercise has Type the expected output. The teacher then types the

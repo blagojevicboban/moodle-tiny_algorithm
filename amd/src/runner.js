@@ -523,6 +523,14 @@ export class AlgorithmRunner {
         if (run) {
             this.timeline.update(step, run.horizon || step);
         }
+        this.changed();
+    }
+
+    /** Tell the broadcast of the teacher (filter_algorithm/live) that the run moved. */
+    changed() {
+        if (this.onPosition) {
+            this.onPosition();
+        }
     }
 
     /** Step back: the run is repeated up to the step before this one and pauses there. */
@@ -540,9 +548,41 @@ export class AlgorithmRunner {
      */
     goTo(step) {
         const replay = replayTo(this.running || this.lastRun, step);
-        if (!replay) {
+        if (replay) {
+            this.replayRun(replay);
+        }
+    }
+
+    /**
+     * Where the run is, for a teacher who broadcasts it (filter_algorithm/live).
+     *
+     * @returns {?{step: number, seed: number, inputs: Array}} null when nothing has run
+     */
+    position() {
+        const run = this.running || this.lastRun;
+        return run && run.steps ? {step: run.steps, seed: run.seed, inputs: (run.inputs || []).slice()} : null;
+    }
+
+    /**
+     * Show the run of the teacher: the run is repeated (same Random numbers and inputs) up to the teacher's step and
+     * pauses there; no position clears the run.
+     *
+     * @param {?{step: number, seed: number, inputs: Array}} pos
+     */
+    follow(pos) {
+        if (!pos || !pos.step) {
+            this.reset();
             return;
         }
+        this.replayRun({until: pos.step, replay: pos.inputs || [], seed: pos.seed, horizon: pos.step});
+    }
+
+    /**
+     * Start a repeat of a run; a run that is going on ends quietly first.
+     *
+     * @param {Object} replay {until, replay, seed, horizon}
+     */
+    replayRun(replay) {
         if (this.running) {
             // The run ends quietly and the repeat starts when it has ended.
             this.running.next = replay;
@@ -652,6 +692,7 @@ export class AlgorithmRunner {
         this.btnBack.disabled = true;
         this.timeline.hide();
         markRun(this.svgHost, this.codeEl, this.breakpoints, null);
+        this.changed();
     }
 
     log(text, cls = '') {

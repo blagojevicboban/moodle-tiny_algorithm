@@ -96,6 +96,9 @@ export class AlgorithmWorkspace {
         this.loadMine = loadMine;
         this.work = this.load() || cloneProgram(starter);
         this.editing = false;
+        this.following = null;
+        this.remote = {text: '', position: ''};
+        this.liveCallback = null;
         this.view = null;
         this.solutionView = null;
         this.build(host, showSolution && solution);
@@ -251,10 +254,107 @@ export class AlgorithmWorkspace {
             const host = el('div');
             this.body.append(host);
             this.view = new AlgorithmRunner(host, this.work, this.opts);
+            this.view.onPosition = () => this.notifyLive();
         }
         this.btnEdit.textContent = this.t(this.editing ? 'done' : 'edit');
         this.btnEdit.setAttribute('aria-pressed', this.editing ? 'true' : 'false');
         this.updateModified();
+        this.notifyLive();
+    }
+
+    /**
+     * What a teacher broadcasts (filter_algorithm/live) and what a student following the teacher is shown.
+     *
+     * @returns {Object} {editable, getState() => {program (JSON), position}, onChange(callback), apply(program, position),
+     *     stop(keep)}
+     */
+    liveTarget() {
+        return {
+            editable: true,
+            getState: () => ({program: serialize(this.current()),
+                position: this.view instanceof AlgorithmRunner ? this.view.position() : null}),
+            onChange: (callback) => {
+                this.liveCallback = callback;
+            },
+            apply: (program, position) => this.followRemote(program, position),
+            stop: (keep) => this.stopFollowing(keep),
+        };
+    }
+
+    notifyLive() {
+        if (this.liveCallback) {
+            this.liveCallback();
+        }
+    }
+
+    /**
+     * Show the teacher's algorithm and step in place of the student's copy, which is not touched.
+     *
+     * @param {string} text the teacher's algorithm (JSON)
+     * @param {?Object} position the step of the teacher's run
+     */
+    followRemote(text, position) {
+        let program;
+        try {
+            program = deserialize(text);
+        } catch (e) {
+            return;
+        }
+        if (!this.following) {
+            this.following = {own: cloneProgram(this.current()), editing: this.editing};
+            this.setLocked(true);
+        }
+        const key = JSON.stringify(position || null);
+        const same = this.remote.text === text && !this.editing;
+        if (!same) {
+            this.editing = false;
+            this.work = cloneProgram(program);
+            this.remote.text = text;
+            this.mount();
+        } else if (this.remote.position === key) {
+            return;
+        }
+        this.remote.position = key;
+        if (this.view instanceof AlgorithmRunner) {
+            this.view.follow(position);
+        }
+    }
+
+    /**
+     * Go back to the student's own copy, or keep the teacher's as the student's own.
+     *
+     * @param {boolean} keep take a copy
+     */
+    stopFollowing(keep) {
+        const own = this.following;
+        if (!own) {
+            return;
+        }
+        this.following = null;
+        this.remote = {text: '', position: ''};
+        this.setLocked(false);
+        if (keep) {
+            this.store(Date.now());
+            this.shareSoon();
+            this.testsPanel?.markStale();
+        } else {
+            this.work = own.own;
+            this.editing = false;
+        }
+        this.mount();
+    }
+
+    /**
+     * The student cannot edit, reset or open the solution while following the teacher.
+     *
+     * @param {boolean} on
+     */
+    setLocked(on) {
+        this.btnEdit.disabled = on;
+        if (this.btnSolution) {
+            this.btnSolution.disabled = on;
+        }
+        this.root.classList.toggle('tiny_algorithm-following', on);
     }
 
     toggleEdit() {
@@ -272,7 +372,7 @@ export class AlgorithmWorkspace {
     updateModified() {
         const modified = this.isModified();
         this.badge.hidden = !modified;
-        this.btnReset.disabled = !modified;
+        this.btnReset.disabled = !modified || Boolean(this.following);
     }
 
     /** Previously saved copy of this student, or null. */
@@ -305,6 +405,7 @@ export class AlgorithmWorkspace {
         }
         if (changed) {
             this.shareSoon();
+            this.notifyLive();
         }
         this.updateModified();
     }
