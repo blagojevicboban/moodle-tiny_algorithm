@@ -13,6 +13,10 @@ without leaving the editor.
 > Status: **stable** (2.4). Inspired by Flowgorithm, not affiliated with it.
 >
 > 🌐 **Live demo:** [demo.codelabedu.com](https://demo.codelabedu.com) (log in as a guest, or use `teacher` / `student` with password `Demo-2026`; reset every night)
+>
+> **Video:** [Algorithm for Moodle walkthrough](https://youtu.be/RA2PL18nB7o) (executable flowcharts, 14 code languages, animated arrays, call tree and auto-grading)
+
+![Algorithm for Moodle interactive demo](docs/screenshots/hero.gif)
 
 ## ✨ Features
 
