@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.32.1 - 2026-12-05 (stable)
+- Added pix/icon.svg, the plugin icon for the admin pages.
+
 ## 2.32.0 – 2026-12-02 (stable)
 
 - **Follow the teacher (with filter_algorithm 2.21):** the runner reports the step of its run (position) and can show a
