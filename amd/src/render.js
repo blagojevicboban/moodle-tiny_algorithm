@@ -164,6 +164,7 @@ export const renderFunction = (fn, {editable = false} = {}) => {
             slots.push(it);
             body += `<g class="tiny_algorithm-slot" data-slot="${slots.length - 1}" tabindex="-1" role="button" ` +
                 `aria-label="${esc(tr('insertblock'))}">` +
+                `<circle class="tiny_algorithm-slot-hit" cx="${it.x}" cy="${it.y}" r="18" fill="transparent"/>` +
                 `<circle cx="${it.x}" cy="${it.y}" r="8" fill="#fff" stroke="#6b7280" stroke-width="1"/>` +
                 `<path d="M${it.x - 4},${it.y} h8 M${it.x},${it.y - 4} v8" stroke="#6b7280" stroke-width="1.5"/></g>`;
         }

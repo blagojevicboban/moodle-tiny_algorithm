@@ -48,6 +48,7 @@ import {SELECTED, blockAt, markCode, nextBlock, revealNode, showCode} from './co
 import {TEMPLATES} from './templates';
 import {openComplexity} from './complexity';
 import {importPython} from './codeimport';
+import {detectCodeLang, importCFamily} from './codeimport_c';
 import {importFprg, exportFprg} from './flowgorithm';
 import {errorText, t as tr} from './strings';
 import {Zoom} from './zoom';
@@ -1840,12 +1841,19 @@ export class AlgorithmEditor {
      * become comments and are listed.
      */
     showCodeImport() {
+        const langSel = el('select', {'class': 'form-control form-control-sm tiny_algorithm-ci-lang',
+            'aria-label': this.t('codelang')},
+        el('option', {value: 'auto'}, 'Auto (Python / C / C++ / Java / C#)'),
+        el('option', {value: 'python'}, 'Python'),
+        el('option', {value: 'c'}, 'C / C++ / Java / C#'));
         const area = el('textarea', {'class': 'form-control tiny_algorithm-ci-code', rows: '10', spellcheck: 'false',
             'aria-label': this.t('ciarea'), placeholder: 'n = int(input())\nfor i in range(1, n + 1):\n    print(i * i)'});
         const note = el('div', {'class': 'tiny_algorithm-ci-note', role: 'status'});
         let dlg = null;
         const make = () => {
-            const result = importPython(area.value, {name: this.program.name || 'Program'});
+            const picked = langSel.value === 'auto' ? detectCodeLang(area.value) : langSel.value;
+            const opts = {name: this.program.name || 'Program'};
+            const result = picked === 'c' ? importCFamily(area.value, opts) : importPython(area.value, opts);
             if (!result.blocks) {
                 note.textContent = this.t('ciempty');
                 return;
@@ -1866,7 +1874,8 @@ export class AlgorithmEditor {
             note.replaceChildren(el('p', {}, this.t('ciwarnings')), el('ul', {}, result.warnings.map((w) =>
                 el('li', {}, tr('ciline', {line: String(w.line), text: w.text})))));
         };
-        const body = el('div', {'class': 'tiny_algorithm-ci'}, el('p', {}, this.t('ciintro')), area, note);
+        const body = el('div', {'class': 'tiny_algorithm-ci'}, el('p', {}, this.t('ciintro')),
+            el('div', {'class': 'mb-2'}, langSel), area, note);
         dlg = openDialog(this.root, this.t('importcode'), body, [el('button', {type: 'button',
             'class': 'btn btn-primary btn-sm', onclick: make}, this.t('cimake'))]);
         area.focus();

@@ -971,6 +971,29 @@ export function* execute(program, {maxSteps = 1000000, call = null, seed = null,
     }
 
     /**
+     * Run a Switch / Case block.
+     *
+     * @param {Object} b switch block
+     * @param {Object} env environment
+     */
+    function* runSwitch(b, env) {
+        const val = yield* evalStr(b.expr, env);
+        const cases = Array.isArray(b.cases) ? b.cases : [];
+        let matched = -1;
+        for (let i = 0; i < cases.length && matched < 0; i++) {
+            for (const part of splitCaseValues(cases[i].value)) {
+                const cv = yield* evalStr(part, env);
+                if (val === cv) {
+                    matched = i;
+                    break;
+                }
+            }
+        }
+        yield {event: 'branch', id: b.id, taken: matched >= 0, branch: matched >= 0 ? String(matched) : 'default'};
+        return yield* runList(matched >= 0 ? cases[matched].body : (b.default || []), env);
+    }
+
+    /**
      * Run a single block.
      *
      * @param {Object} b block
@@ -1031,22 +1054,8 @@ export function* execute(program, {maxSteps = 1000000, call = null, seed = null,
             }
             case 'if':
                 return yield* runList((yield* condition(b, env)) ? b.then : b.else, env);
-            case 'switch': {
-                const val = yield* evalStr(b.expr, env);
-                const cases = Array.isArray(b.cases) ? b.cases : [];
-                let matched = -1;
-                for (let i = 0; i < cases.length && matched < 0; i++) {
-                    for (const part of splitCaseValues(cases[i].value)) {
-                        const cv = yield* evalStr(part, env);
-                        if (val === cv) {
-                            matched = i;
-                            break;
-                        }
-                    }
-                }
-                yield {event: 'branch', id: b.id, taken: matched >= 0, branch: matched >= 0 ? String(matched) : 'default'};
-                return yield* runList(matched >= 0 ? cases[matched].body : (b.default || []), env);
-            }
+            case 'switch':
+                return yield* runSwitch(b, env);
             case 'while':
                 while (yield* condition(b, env)) {
                     const r = yield* runList(b.body, env);

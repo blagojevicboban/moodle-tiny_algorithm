@@ -238,17 +238,27 @@
 
 .tiny_algorithm-drag-source {
     opacity: .45;
+    pointer-events: none;
 }
 
-/* Fingers: larger + signs and menu items. */
+/* Fingers: larger + signs, toolbar buttons and menu items (44px touch targets). */
 @media (pointer: coarse) {
     .tiny_algorithm-slot {
-        transform: scale(1.5);
+        transform: scale(1.4);
         transform-box: fill-box;
         transform-origin: center;
     }
-    .tiny_algorithm-palette .btn {
-        padding: .5rem .75rem;
+    .tiny_algorithm-palette .btn,
+    .tiny_algorithm-toolbar .btn,
+    .tiny_algorithm-zoom .tiny_algorithm-zoom-btn,
+    .tiny_algorithm-tabbar [role="tab"] {
+        min-height: 44px;
+        min-width: 44px;
+        padding: .45rem .75rem;
+    }
+    .tiny_algorithm-calltree-close {
+        min-height: 36px;
+        min-width: 36px;
     }
 }
 
@@ -297,11 +307,14 @@
     .tiny_algorithm-main {
         flex-direction: column;
     }
+    .tiny_algorithm-canvas {
+        min-height: 260px;
+        max-height: 55vh;
+    }
     .tiny_algorithm-side {
         flex-basis: auto;
         height: auto;
     }
-
 }
 
 .tiny_algorithm-zoom {
@@ -2056,7 +2069,14 @@ html.tiny_algorithm-noscroll body {
     .tiny_algorithm-tabbar {
         display: flex;
         gap: .25rem;
+        overflow-x: auto;
+        flex-wrap: nowrap;
         border-bottom: 1px solid #e5e7eb;
+    }
+
+    .tiny_algorithm-tabbar [role="tab"] {
+        flex: 0 0 auto;
+        white-space: nowrap;
     }
 
     .tiny_algorithm-tabbar [aria-selected="true"] {
