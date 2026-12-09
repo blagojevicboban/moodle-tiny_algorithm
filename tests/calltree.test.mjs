@@ -144,3 +144,38 @@ test('the call tree is offered only for an algorithm with more than one function
     assert.equal(usesCalls(createProgram()), false);
     assert.equal(usesCalls(template('hanoi')), true);
 });
+
+test('each call node keeps its local variables and call stack for inspection', () => {
+    const m = treeOf(template('factorial_rec'), ['4']);
+    const main = m.root;
+    const f4 = main.children[0];
+    const f3 = f4.children[0];
+    const f1 = f3.children[0].children[0];
+    assert.deepEqual(main.stack, ['Main()']);
+    assert.deepEqual(f4.stack, ['Main()', 'Fact(4)']);
+    assert.deepEqual(f1.stack, ['Main()', 'Fact(4)', 'Fact(3)', 'Fact(2)', 'Fact(1)']);
+    assert.equal(main.vars.find((v) => v.name.toLowerCase() === 'n').value, 4);
+    assert.equal(f4.vars.find((v) => v.name.toLowerCase() === 'n').value, 4);
+    assert.equal(f3.vars.find((v) => v.name.toLowerCase() === 'n').value, 3);
+    assert.equal(f1.vars.find((v) => v.name.toLowerCase() === 'n').value, 1);
+});
+
+test('stepping updates only the running frame variables while keeping parent frames intact', () => {
+    const m = new CallTreeModel();
+    const gen = execute(template('factorial_rec'), {calls: true});
+    let res = gen.next();
+    let midState = null;
+    while (!res.done) {
+        const ev = res.value;
+        m.apply(ev);
+        if (ev.event === 'step' && m.current && m.current.label === 'Fact(2)' && !midState) {
+            midState = {
+                mainN: m.root.vars.find((v) => v.name.toLowerCase() === 'n')?.value,
+                f3N: m.root.children[0].vars.find((v) => v.name.toLowerCase() === 'n')?.value,
+                f2N: m.current.vars.find((v) => v.name.toLowerCase() === 'n')?.value,
+            };
+        }
+        res = gen.next(ev.event === 'input' ? '3' : undefined);
+    }
+    assert.deepEqual(midState, {mainN: 3, f3N: 3, f2N: 2});
+});

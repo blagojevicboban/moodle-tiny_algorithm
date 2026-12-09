@@ -1157,11 +1157,13 @@ export function* execute(program, {maxSteps = 1000000, call = null, seed = null,
         let r;
         try {
             if (calls) {
-                yield {event: 'call', name: fn.name, args: args.map(argText), depth};
+                yield {event: 'call', name: fn.name, args: args.map(argText), depth,
+                    vars: snapshot(env), stack: stack.slice()};
             }
             r = yield* runList(fn.body, env);
             if (calls) {
-                yield {event: 'return', value: r && r[1] !== undefined ? argText(r[1]) : null};
+                yield {event: 'return', value: r && r[1] !== undefined ? argText(r[1]) : null,
+                    vars: snapshot(env)};
             }
         } catch (e) {
             // A very deep recursion can fill the browser's own stack before the limit; it is the same error.

@@ -890,6 +890,19 @@ html.tiny_algorithm-noscroll body {
     stroke-width: 1.2;
 }
 
+.tiny_algorithm-calltree-node {
+    cursor: pointer;
+}
+
+.tiny_algorithm-calltree-node:focus {
+    outline: none;
+}
+
+.tiny_algorithm-calltree-node:focus-visible rect {
+    stroke: #0f172a;
+    stroke-width: 2.5;
+}
+
 .tiny_algorithm-calltree-node rect {
     fill: #fff;
     stroke: #64748b;
@@ -922,6 +935,42 @@ html.tiny_algorithm-noscroll body {
 
 .tiny_algorithm-calltree-current text {
     fill: #fff;
+}
+
+.tiny_algorithm-calltree-selected rect {
+    stroke: #7c3aed;
+    stroke-width: 2.5;
+}
+
+.tiny_algorithm-calltree-inspector {
+    margin-top: .5rem;
+    padding: .4rem .55rem;
+    border: 1px solid #cbd5e1;
+    border-radius: .35rem;
+    background: #f8fafc;
+}
+
+.tiny_algorithm-calltree-inspector-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .3rem;
+    font-size: .85rem;
+}
+
+.tiny_algorithm-calltree-close {
+    border: 1px solid #cbd5e1;
+    border-radius: .25rem;
+    background: #fff;
+    color: #334155;
+    line-height: 1;
+    padding: .1rem .4rem;
+    cursor: pointer;
+}
+
+.tiny_algorithm-calltree-close:hover {
+    background: #e2e8f0;
 }
 
 .tiny_algorithm-calltree-svg .tiny_algorithm-calltree-value {

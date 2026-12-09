@@ -23,6 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import {t} from './strings';
+import {Watch} from './watch';
 
 /** Most calls drawn as nodes; later calls are only counted. */
 export const MAX_NODES = 200;
@@ -85,18 +86,28 @@ export class CallTreeModel {
                 this.path.push(null);
                 return;
             }
-            const node = {label, key, value: null, done: false, children: []};
+            const stack = Array.isArray(ev.stack) ? ev.stack : [...this.path.filter(Boolean).map((n) => n.label), label];
+            const vars = Array.isArray(ev.vars) ? ev.vars : [];
+            const node = {label, key, value: null, done: false, vars, stack, children: []};
             if (isRoot) {
                 this.root = node;
             } else if (parent) {
                 parent.children.push(node);
             }
             this.path.push(node);
+        } else if (ev.event === 'step') {
+            const cur = this.current;
+            if (cur && Array.isArray(ev.vars)) {
+                cur.vars = ev.vars;
+            }
         } else if (ev.event === 'return') {
             const node = this.path.pop();
             if (node) {
                 node.done = true;
                 node.value = ev.value;
+                if (Array.isArray(ev.vars)) {
+                    node.vars = ev.vars;
+                }
             }
         }
     }
@@ -197,17 +208,25 @@ export class CallTreeView {
         this.scroller.setAttribute('role', 'region');
         this.scroller.setAttribute('aria-label', t('calltree', null, lang));
         this.empty = el('p', 'tiny_algorithm-calltree-empty', t('calltreeempty', null, lang));
+        this.inspector = el('div', 'tiny_algorithm-calltree-inspector');
+        this.inspector.hidden = true;
+        this.frameWatch = new Watch(lang);
+        this.selected = null;
         this.reset();
     }
 
     /** No calls yet (before a run). */
     reset() {
         this.model.reset();
+        this.selected = null;
+        this.inspector.hidden = true;
+        this.inspector.replaceChildren();
+        this.frameWatch.clear();
         this.root.replaceChildren(this.empty);
     }
 
     /**
-     * Take a call or return event; nothing is drawn until draw().
+     * Take a call, step or return event; nothing is drawn until draw().
      *
      * @param {Object} ev
      */
@@ -216,16 +235,98 @@ export class CallTreeView {
     }
 
     /**
-     * Take an event of a run: calls and returns grow the tree, a step or the end draws it.
+     * Take an event of a run: calls, steps and returns update the tree; a step or the end draws it.
      *
      * @param {Object} ev
      */
     update(ev) {
-        if (ev.event === 'step' || ev.event === 'done') {
+        this.apply(ev);
+        if (!ev.fast && (ev.event === 'step' || ev.event === 'done')) {
             this.draw();
-        } else {
-            this.apply(ev);
         }
+    }
+
+    /**
+     * Select or deselect a call node to inspect its local variables.
+     *
+     * @param {?Object} node
+     */
+    select(node) {
+        this.selected = this.selected === node ? null : node;
+        this.frameWatch.clear();
+        this.draw();
+    }
+
+    /** Draw the frame inspector for the selected call node, if any. */
+    drawInspector() {
+        const n = this.selected;
+        if (!n) {
+            this.inspector.hidden = true;
+            this.inspector.replaceChildren();
+            return;
+        }
+        const head = el('div', 'tiny_algorithm-calltree-inspector-head');
+        const title = n.done && n.value !== null ? `${n.label} = ${n.value}` : n.label;
+        head.append(el('strong', '', title));
+        const close = el('button', 'tiny_algorithm-calltree-close', '×');
+        close.type = 'button';
+        close.setAttribute('aria-label', t('close', null, this.lang));
+        close.addEventListener('click', () => this.select(null));
+        head.append(close);
+        this.inspector.hidden = false;
+        if (n.vars.length || n.stack.length > 1) {
+            this.frameWatch.update(n.vars, n.stack);
+            this.inspector.replaceChildren(head, this.frameWatch.root);
+        } else {
+            this.inspector.replaceChildren(head, el('p', 'tiny_algorithm-calltree-empty', '—'));
+        }
+    }
+
+    /**
+     * Build one interactive SVG node group for a call.
+     *
+     * @param {Object} item laid-out node
+     * @param {Set<Object>} onPath active call stack nodes
+     * @param {?Object} current currently running node
+     * @returns {SVGGElement}
+     */
+    nodeElement(item, onPath, current) {
+        const n = item.node;
+        const classes = ['tiny_algorithm-calltree-node'];
+        if (n === current) {
+            classes.push('tiny_algorithm-calltree-current');
+        } else if (onPath.has(n)) {
+            classes.push('tiny_algorithm-calltree-waiting');
+        } else if (n.done) {
+            classes.push('tiny_algorithm-calltree-done');
+        }
+        if (item.parent && this.model.isRepeated(n)) {
+            classes.push('tiny_algorithm-calltree-repeated');
+        }
+        if (n === this.selected) {
+            classes.push('tiny_algorithm-calltree-selected');
+        }
+        const w = Math.max(n.label.length * CHAR_W + GAP, 30);
+        const ariaLabel = n.done && n.value !== null ? `${n.label} = ${n.value}` : n.label;
+        const g = svg('g', {'class': classes.join(' '), role: 'button', tabindex: '0',
+            'aria-pressed': String(n === this.selected), 'aria-label': ariaLabel});
+        g.append(svg('rect', {x: item.x - w / 2, y: item.y - NODE_H / 2, width: w, height: NODE_H, rx: 6}));
+        g.append(svg('text', {x: item.x, y: item.y + 4, 'text-anchor': 'middle'}, n.label));
+        if (n.done && n.value !== null) {
+            g.append(svg('text', {x: item.x, y: item.y + NODE_H / 2 + 13, 'text-anchor': 'middle',
+                'class': 'tiny_algorithm-calltree-value'}, `= ${n.value}`));
+        }
+        g.addEventListener('click', () => this.select(n));
+        g.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                this.select(n);
+            } else if (e.key === 'Escape' && this.selected) {
+                e.preventDefault();
+                this.select(null);
+            }
+        });
+        return g;
     }
 
     /** Draw the tree as it is now (on a step and at the end of the run). */
@@ -242,7 +343,7 @@ export class CallTreeView {
         this.summary.textContent = m.hidden ? `${text} · ${t('calltreemore', {count: m.hidden}, this.lang)}` : text;
         const onPath = new Set(m.path.filter(Boolean));
         const current = m.current;
-        const pic = svg('svg', {width, height, viewBox: `0 0 ${width} ${height}`, role: 'img',
+        const pic = svg('svg', {width, height, viewBox: `0 0 ${width} ${height}`, role: 'group',
             'aria-label': this.summary.textContent, 'class': 'tiny_algorithm-calltree-svg'});
         let currentItem = null;
         nodes.forEach((item) => {
@@ -252,33 +353,16 @@ export class CallTreeView {
             }
         });
         nodes.forEach((item) => {
-            const n = item.node;
-            const classes = ['tiny_algorithm-calltree-node'];
-            if (n === current) {
-                classes.push('tiny_algorithm-calltree-current');
+            if (item.node === current) {
                 currentItem = item;
-            } else if (onPath.has(n)) {
-                classes.push('tiny_algorithm-calltree-waiting');
-            } else if (n.done) {
-                classes.push('tiny_algorithm-calltree-done');
             }
-            if (item.parent && m.isRepeated(n)) {
-                classes.push('tiny_algorithm-calltree-repeated');
-            }
-            const w = Math.max(n.label.length * CHAR_W + GAP, 30);
-            const g = svg('g', {'class': classes.join(' ')});
-            g.append(svg('rect', {x: item.x - w / 2, y: item.y - NODE_H / 2, width: w, height: NODE_H, rx: 6}));
-            g.append(svg('text', {x: item.x, y: item.y + 4, 'text-anchor': 'middle'}, n.label));
-            if (n.done && n.value !== null) {
-                g.append(svg('text', {x: item.x, y: item.y + NODE_H / 2 + 13, 'text-anchor': 'middle',
-                    'class': 'tiny_algorithm-calltree-value'}, `= ${n.value}`));
-            }
-            pic.append(g);
+            pic.append(this.nodeElement(item, onPath, current));
         });
         this.scroller.replaceChildren(pic);
-        this.root.replaceChildren(this.summary, this.scroller);
+        this.drawInspector();
+        this.root.replaceChildren(this.summary, this.scroller, this.inspector);
         // Keep the running call in sight.
-        if (currentItem && this.scroller.clientWidth) {
+        if (currentItem && !this.selected && this.scroller.clientWidth) {
             const left = currentItem.x - this.scroller.clientWidth / 2;
             this.scroller.scrollLeft = Math.max(0, left);
         }

@@ -215,6 +215,9 @@ export const runSession = async(ui, run) => {
             run.traceCut = true;
         }
         if (fast()) {
+            if (ui.calls) {
+                ui.calls({...ev, fast: true});
+            }
             // A long repeat lets the page breathe now and then (and Stop or Reset work).
             return state.steps % REPLAY_CHUNK ? null : new Promise((resolve) => setTimeout(resolve, 0));
         }

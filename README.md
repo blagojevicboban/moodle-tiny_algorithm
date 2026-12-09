@@ -10,7 +10,7 @@
 export Flowgorithm `.fprg` files and generate pseudo-code and **Python**, **C**, **C++**, **Java**, **C#**, **JavaScript**, **TypeScript**, **PHP**, **Pascal**, **Visual Basic .NET**, **Go**, **Rust** or **Kotlin** code -
 without leaving the editor.
 
-> Status: **stable** (2.4). Inspired by Flowgorithm, not affiliated with it.
+> Status: **stable** (2.32). Inspired by Flowgorithm, not affiliated with it.
 >
 > 🌐 **Live demo:** [demo.codelabedu.com](https://demo.codelabedu.com) (log in as a guest, or use `teacher` / `student` with password `Demo-2026`; reset every night)
 >
@@ -31,7 +31,7 @@ without leaving the editor.
 | ▶️ **Interpreter** | Run / Step / Stop with a speed slider, the running block and the branch each condition takes (T or F) are highlighted, console with input prompts; a value that does not fit the type is asked again |
 | 📊 **Arrays panel** | While the algorithm runs or steps, its arrays are drawn as **bars** (numbers) or boxes, a matrix as a grid; the elements a block **read** are amber and those it **wrote** green, and index variables point at their element (↑i ↑j). Templates **Bubble Sort**, **Selection Sort** and **Binary Search** show it at work |
 | 💡 **AI Hints (optional)** | Off by default. With an AI provider of the site, an error gets **Explain with AI** and a failed test **Hint from AI**; the AI gets the algorithm as pseudo-code and the error or the test and is told never to give the solution; a limit per user and hour; in quizzes only questions with the option AI hints |
-| 🌳 **Call tree** | While the algorithm runs or steps, every call of a function is drawn under the call that made it: the running call blue, a finished call with the value it returned, calls made again with the same arguments amber (Fibonacci shows its repeated work); templates **Factorial**, **Fibonacci** and **Towers of Hanoi** |
+| 🌳 **Call tree** | While the algorithm runs or steps, every call of a function is drawn under the call that made it: the running call blue, a finished call with the value it returned, calls made again with the same arguments amber (Fibonacci shows its repeated work); clicking any call inspects its local variables and call stack; templates **Factorial**, **Fibonacci** and **Towers of Hanoi** |
 | 📈 **Complexity** | **Complexity…** runs the algorithm for n = 10 … 500, counts its steps, draws them beside the curves n, n log n and n² and names the growth (O(n²)); a template such as Selection Sort can be measured beside it |
 | 🐍 **Code to diagram** | **Code to diagram…** turns pasted Python (def, input, print, if / elif / else, while, for … in range, lists, matrices, f-strings) into a flowchart with its Declare blocks; lines with no block become comments and are listed |
 | 👩‍🏫 **Class work** | With filter_algorithm 2.15 the teacher opens **Class work** in an exercise: the copies the students are changing, as small diagrams with their test results, refreshed every 10 s; one click shows a copy large on the projector, names can be hidden. With qtype_algorithm 2.23 the same view shows the answers to a quiz question, with their grades, and (2.25) an Analysis tab: tests passed, wrong outputs, errors, grades and the solution shaded where the wrong answers lack blocks |
@@ -152,7 +152,7 @@ the algorithm writes appear there and can be downloaded. In a quiz question, the
 
 ### Code Language
 
-The code panel shows the algorithm in one of twelve languages. Which one is shown first:
+The code panel shows the algorithm in pseudo-code or one of thirteen programming languages. Which one is shown first:
 
 1. **Site:** Site administration, Plugins, Text editors, TinyMCE, Algorithm: the default language and the languages
    offered.
