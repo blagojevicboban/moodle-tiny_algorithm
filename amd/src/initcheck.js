@@ -111,6 +111,7 @@ export const unsetReads = (fn) => {
      * @param {Set} set variables with a value before it
      * @returns {?Set}
      */
+    // eslint-disable-next-line complexity
     const step = (b, set) => {
         const name = targetOf(b.type === 'for' ? b.variable : b.target);
         switch (b.type) {

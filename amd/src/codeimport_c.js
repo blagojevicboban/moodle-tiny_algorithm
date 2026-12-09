@@ -174,7 +174,7 @@ const matchDelim = (s, start, open, close) => {
  */
 const mapType = (raw) => {
     const clean = raw.replace(/\b(const|unsigned|signed|static|public|private|protected|final|readonly)\b/g, '')
-        .replace(/[<>\[\],*&]/g, ' ').trim();
+        .replace(/[<>[\],*&]/g, ' ').trim();
     const parts = clean.split(/\s+/).filter(Boolean);
     const last = parts[parts.length - 1] || '';
     return TYPE_MAP[last.toLowerCase()] || null;
@@ -195,14 +195,14 @@ export const translateExpr = (raw) => {
     s = s.replace(/\b[Ff]mt\s*\(([^)]+)\)/g, '$1');
     // Single-char literal 'x' -> "x" (outside double quotes).
     s = s.replace(/'([^'\\]|\\.)'/g, '"$1"');
-    // strcmp(a, b) == 0 / != 0.
+    // Strcmp(a, b) == 0 / != 0.
     s = s.replace(/\bstrcmp\s*\(([^,]+),([^)]+)\)\s*==\s*0/g, '($1) = ($2)');
     s = s.replace(/\bstrcmp\s*\(([^,]+),([^)]+)\)\s*!=\s*0/g, '($1) <> ($2)');
-    // a.equals(b) -> (a) = (b).
+    // A.equals(b) -> (a) = (b).
     s = s.replace(/\b([A-Za-z_]\w*(?:\[[^\]]+\])?)\.equals\s*\(([^)]+)\)/g, '($1) = ($2)');
     // Math.pow(a, b) / pow(a, b) -> (a) ^ (b).
     s = s.replace(/\b(?:Math\.Pow|Math\.pow|std::pow|pow)\s*\(([^,]+),([^)]+)\)/g, '($1) ^ ($2)');
-    // s.length() / s.Length / s.size() -> Len(s).
+    // S.length() / s.Length / s.size() -> Len(s).
     s = s.replace(/\b([A-Za-z_]\w*)\.(?:length\(\)|Length|size\(\)|Count)\b/g, 'Len($1)');
     // Casts: (int)(x) / (double)(x) / Convert.ToInt32(x) / Integer.toString(x).
     s = s.replace(/\(\s*(?:int|long)\s*\)\s*/g, 'ToInteger');
@@ -329,6 +329,7 @@ const parsePrintf = (inner) => {
  * @param {string} raw
  * @returns {?Array}
  */
+// eslint-disable-next-line complexity
 const parseSimpleStmt = (raw) => {
     const s = raw.trim().replace(/;$/, '').trim();
     if (!s || isBoilerplate(s)) {
@@ -410,6 +411,7 @@ const parseSimpleStmt = (raw) => {
  * @param {string} s
  * @returns {?Array}
  */
+// eslint-disable-next-line complexity
 const parseDeclOrAssign = (s) => {
     // C++ vector<vector<T>> m(r, vector<T>(c)); or vector<T> a(n);
     const vec2Re = new RegExp(
@@ -624,6 +626,7 @@ const parseSwitchBody = (bodyText, baseLine, warnings) => {
  * @param {Array} warnings
  * @returns {Array}
  */
+// eslint-disable-next-line complexity
 const parseBlock = (src, baseLine, warnings) => {
     const out = [];
     let i = 0;
@@ -721,10 +724,12 @@ const parseBlock = (src, baseLine, warnings) => {
                 if (/^else\b/.test(src.slice(i))) {
                     i += 4;
                     skipWs();
+                    // eslint-disable-next-line max-depth
                     if (/^if\s*\(/.test(src.slice(i))) {
                         // Read the chained else-if as a nested if inside else.
                         const subStart = i;
                         const sub = parseSingleControl();
+                        // eslint-disable-next-line max-depth
                         if (sub) {
                             elseBlocks = sub;
                         } else {
@@ -750,6 +755,7 @@ const parseBlock = (src, baseLine, warnings) => {
                     const parts = splitTop(head, ';');
                     const init = parts[0] ? parseSimpleStmt(parts[0]) : [];
                     const step = parts[2] ? parseSimpleStmt(parts[2]) : [];
+                    // eslint-disable-next-line max-depth
                     if (init) {
                         out.push(...init);
                     }

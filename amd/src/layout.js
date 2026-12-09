@@ -48,6 +48,7 @@ const SIMPLE_LABELS = {
 /** How an empty field of a fill-the-gaps problem is drawn. */
 export const GAP = '___';
 
+// eslint-disable-next-line complexity
 export const labelOf = (block) => {
     // The empty fields of a fill-the-gaps problem are drawn as blanks.
     const b = Array.isArray(block.gaps) && block.gaps.length ? {...block} : block;
