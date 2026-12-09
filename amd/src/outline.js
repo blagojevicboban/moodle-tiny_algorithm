@@ -41,6 +41,13 @@ export const outlineItems = (program) => {
                 {text: t('outlinethen'), fn, id: b.id, children: (b.then || []).map((c) => block(c, fn))},
                 {text: t('outlineelse'), fn, id: b.id, children: (b.else || []).map((c) => block(c, fn))},
             ];
+        } else if (b.type === 'switch') {
+            item.children = [
+                ...(b.cases || []).map((cs) => ({
+                    text: String(cs.value ?? ''), fn, id: b.id, children: (cs.body || []).map((c) => block(c, fn)),
+                })),
+                {text: t('switchdefault'), fn, id: b.id, children: (b.default || []).map((c) => block(c, fn))},
+            ];
         } else if (Array.isArray(b.body)) {
             item.children = b.body.map((c) => block(c, fn));
         }

@@ -281,3 +281,48 @@ export const renameCalls = (src, from, to) => {
     }
     return out;
 };
+
+/**
+ * Split a Switch case label into individual expressions by top-level commas (outside quotes and brackets).
+ *
+ * @param {string} text comma-separated case values, e.g. '1, 2' or '"a", "b"'
+ * @returns {string[]}
+ */
+export const splitCaseValues = (text) => {
+    const src = String(text ?? '');
+    const out = [];
+    let cur = '';
+    let depth = 0;
+    let inStr = false;
+    for (let i = 0; i < src.length; i++) {
+        const c = src[i];
+        if (inStr) {
+            cur += c;
+            if (c === '\\' && i + 1 < src.length) {
+                cur += src[++i];
+            } else if (c === '"') {
+                inStr = false;
+            }
+        } else if (c === '"') {
+            inStr = true;
+            cur += c;
+        } else if (c === '(' || c === '[') {
+            depth++;
+            cur += c;
+        } else if (c === ')' || c === ']') {
+            depth = Math.max(0, depth - 1);
+            cur += c;
+        } else if (c === ',' && depth === 0) {
+            if (cur.trim()) {
+                out.push(cur.trim());
+            }
+            cur = '';
+        } else {
+            cur += c;
+        }
+    }
+    if (cur.trim()) {
+        out.push(cur.trim());
+    }
+    return out;
+};

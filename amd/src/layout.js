@@ -69,6 +69,7 @@ export const labelOf = (block) => {
         case 'if':
         case 'while':
         case 'dowhile': return b.cond;
+        case 'switch': return `Switch ${b.expr}`;
         case 'for': return `${b.variable} = ${b.start} to ${b.end}${String(b.step || '1').trim() === '1' ? '' : ` step ${b.step}`}`;
         case 'return': return `Return ${b.expr || ''}`.trim();
         default: return b.type;
@@ -112,7 +113,7 @@ export const linesOf = (b) => (b.type === 'comment' ? wrapText(b.text) : [labelO
 
 const shapeOf = (b) => ({
     declare: 'rect', assign: 'rect', call: 'rect', comment: 'note',
-    input: 'para', output: 'para', 'if': 'diamond', 'while': 'diamond', dowhile: 'diamond', 'for': 'hexagon',
+    input: 'para', output: 'para', 'if': 'diamond', 'switch': 'diamond', 'while': 'diamond', dowhile: 'diamond', 'for': 'hexagon',
     'return': 'oval', 'break': 'oval', 'continue': 'oval',
     forward: 'turtle', turn: 'turtle', pen: 'turtle', home: 'turtle', clear: 'turtle',
     open: 'file', read: 'file', write: 'file', close: 'file',
@@ -132,6 +133,9 @@ const jumpsOf = (list) => {
         if (b.type === 'if') {
             visit(b.then);
             visit(b.else);
+        } else if (b.type === 'switch') {
+            (b.cases || []).forEach((c) => visit(c.body));
+            visit(b.default);
         }
     });
     visit(list);
@@ -188,6 +192,19 @@ function measureBlock(b) {
                 h: s.h / 2 + Math.max(t.h, e.h),
                 dT, dE, t, e, s,
             };
+        }
+        case 'switch': {
+            const branches = [...(b.cases || []).map((c) => ({label: String(c.value ?? ''), body: c.body || []})),
+                {label: 'Default', body: b.default || []}];
+            const ms = branches.map((br) => {
+                const m = measureList(br.body);
+                const lw = Math.max(textW(br.label) / 2 + 12, 28);
+                return {...m, l: Math.max(m.l, lw), r: Math.max(m.r, lw), label: br.label, body: br.body};
+            });
+            const totalW = ms.reduce((acc, m, i) => acc + m.l + m.r + (i ? G : 0), 0);
+            const half = Math.max(totalW / 2, s.w / 2);
+            const maxH = Math.max(...ms.map((m) => m.h));
+            return {l: half, r: half, h: s.h + G + maxH, ms, totalW, s};
         }
         case 'while':
         case 'for': {
@@ -304,6 +321,35 @@ function drawBlock(out, b, cx, y, ctx = {}) {
             // Both branches run into the point below the condition.
             out.push({t: 'line', pts: [[tAxis, my + th], [tAxis, end], [cx, end]], arrow: true, branch: `${b.id}:T`});
             out.push({t: 'line', pts: [[eAxis, my + eh], [eAxis, end], [cx, end]], arrow: true, branch: `${b.id}:F`});
+            return m.h;
+        }
+        case 'switch': {
+            shape(out, b, cx, y, s, ctx);
+            const barY = y + s.h + G / 2;
+            const topY = y + s.h + G;
+            const end = y + m.h;
+            out.push({t: 'line', pts: [[cx, y + s.h], [cx, barY]]});
+            let left = cx - m.totalW / 2;
+            const axes = m.ms.map((br) => {
+                const ax = left + br.l;
+                left += br.l + br.r + G;
+                return ax;
+            });
+            if (axes.length > 1) {
+                out.push({t: 'line', pts: [[Math.min(cx, axes[0]), barY], [Math.max(cx, axes[axes.length - 1]), barY]]});
+            }
+            const inner = {...ctx, tail};
+            const caseCount = (b.cases || []).length;
+            m.ms.forEach((br, i) => {
+                const ax = axes[i];
+                const key = i < caseCount ? `${b.id}:${i}` : `${b.id}:default`;
+                out.push({t: 'line', pts: [[ax, barY], [ax, topY]],
+                    label: {text: br.label, x: ax + 6, y: barY - 6}, branch: key});
+                const from = out.length;
+                const bh = drawList(out, br.body, ax, topY, false, inner);
+                tagBranch(out, from, from + 1, key);
+                out.push({t: 'line', pts: [[ax, topY + bh], [ax, end], [cx, end]], arrow: true, branch: key});
+            });
             return m.h;
         }
         case 'while':

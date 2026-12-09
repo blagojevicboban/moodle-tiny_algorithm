@@ -23,7 +23,7 @@
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {parseExpr} from './expr';
+import {parseExpr, splitCaseValues} from './expr';
 import {AlgorithmError} from './strings';
 
 const RETURN = Symbol('return');
@@ -347,7 +347,10 @@ const checkLoops = (program) => {
                 throw new AlgorithmError('notinloop', {block: b.type === 'break' ? 'Break' : 'Continue'});
             }
             const loop = inLoop || ['for', 'while', 'dowhile'].includes(b.type);
-            ['then', 'else', 'body'].forEach((k) => visit(b[k], loop));
+            ['then', 'else', 'body', 'default'].forEach((k) => visit(b[k], loop));
+            if (Array.isArray(b.cases)) {
+                b.cases.forEach((c) => visit(c && c.body, loop));
+            }
         }
     };
     program.functions.forEach((f) => visit(f.body, false));
@@ -1028,6 +1031,22 @@ export function* execute(program, {maxSteps = 1000000, call = null, seed = null,
             }
             case 'if':
                 return yield* runList((yield* condition(b, env)) ? b.then : b.else, env);
+            case 'switch': {
+                const val = yield* evalStr(b.expr, env);
+                const cases = Array.isArray(b.cases) ? b.cases : [];
+                let matched = -1;
+                for (let i = 0; i < cases.length && matched < 0; i++) {
+                    for (const part of splitCaseValues(cases[i].value)) {
+                        const cv = yield* evalStr(part, env);
+                        if (val === cv) {
+                            matched = i;
+                            break;
+                        }
+                    }
+                }
+                yield {event: 'branch', id: b.id, taken: matched >= 0, branch: matched >= 0 ? String(matched) : 'default'};
+                return yield* runList(matched >= 0 ? cases[matched].body : (b.default || []), env);
+            }
             case 'while':
                 while (yield* condition(b, env)) {
                     const r = yield* runList(b.body, env);

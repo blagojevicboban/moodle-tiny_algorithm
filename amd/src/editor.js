@@ -54,8 +54,8 @@ import {Zoom} from './zoom';
 import {Watch} from './watch';
 import {readLine} from './consoleinput';
 
-const PALETTE = ['declare', 'assign', 'input', 'output', 'if', 'for', 'while', 'dowhile', 'call', 'return', 'break', 'continue',
-    'comment', 'forward', 'turn', 'pen', 'home', 'clear', 'open', 'read', 'write', 'close'];
+const PALETTE = ['declare', 'assign', 'input', 'output', 'if', 'switch', 'for', 'while', 'dowhile', 'call', 'return', 'break',
+    'continue', 'comment', 'forward', 'turn', 'pen', 'home', 'clear', 'open', 'read', 'write', 'close'];
 // Blocks that only make sense inside a loop.
 const LOOP_ONLY = ['break', 'continue'];
 
@@ -65,6 +65,7 @@ const FIELDS = {
     input: [['target', 'expr']],
     output: [['expr', 'expr'], ['newline', 'bool']],
     'if': [['cond', 'expr']],
+    'switch': [['expr', 'expr']],
     'while': [['cond', 'expr']],
     dowhile: [['cond', 'expr']],
     'for': [['variable', 'text'], ['start', 'expr'], ['end', 'expr'], ['step', 'expr']],
@@ -662,11 +663,42 @@ export class AlgorithmEditor {
         const help = FIELDS[b.type].some(([, kind]) => kind === 'expr') ? el('p', {'class': 'small mb-1'},
             el('button', {type: 'button', 'class': 'btn btn-link btn-sm p-0', onclick: () => openHelp(this.root)},
                 `${this.t('exprhelp')} (?)`)) : [];
-        this.props.replaceChildren(paneTitle(this.t(`b.${b.type}`)), ...rows, help, this.noteField(b),
+        const extra = b.type === 'switch' ? [this.casesField(b)] : [];
+        this.props.replaceChildren(paneTitle(this.t(`b.${b.type}`)), ...rows, ...extra, help, this.noteField(b),
             el('div', {'class': 'tiny_algorithm-actions'},
             act(this.t('up'), () => this.move(-1)), act(this.t('down'), () => this.move(1)),
             act(this.t('duplicate'), () => this.duplicate()),
             act(this.t('delete'), () => this.deleteSelected(), 'btn-outline-danger')));
+    }
+
+    /**
+     * Editor for the case branches of a Switch block (comma-separated values per case, add / remove).
+     *
+     * @param {Object} b switch block
+     * @returns {HTMLElement}
+     */
+    casesField(b) {
+        const list = el('div', {'class': 'tiny_algorithm-cases'});
+        (b.cases || []).forEach((c, idx) => {
+            const inp = el('input', {type: 'text', 'class': 'form-control form-control-sm', value: c.value ?? '',
+                'aria-label': `${this.t('switchcases')} ${idx + 1}`,
+                onchange: () => this.commit(() => {
+                    c.value = inp.value;
+                })});
+            const row = el('div', {'class': 'tiny_algorithm-case-row'}, inp);
+            if (b.cases.length > 1) {
+                row.append(el('button', {type: 'button', 'class': 'btn btn-sm btn-outline-danger',
+                    'aria-label': this.t('delete'), onclick: () => this.commit(() => {
+                        b.cases.splice(idx, 1);
+                    })}, '×'));
+            }
+            list.append(row);
+        });
+        const add = el('button', {type: 'button', 'class': 'btn btn-sm btn-outline-secondary mt-1',
+            onclick: () => this.commit(() => {
+                b.cases.push({value: String(b.cases.length + 1), body: []});
+            })}, `+ ${this.t('addcase')}`);
+        return el('div', {'class': 'form-group tiny_algorithm-field'}, el('label', {}, this.t('switchcases')), list, add);
     }
 
     /**

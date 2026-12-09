@@ -23,6 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import {createBlock, createProgram, walk} from './model';
+import {splitCaseValues} from './expr';
 import {t} from './strings';
 
 /** Largest file, deepest nesting and most elements the reader accepts. */
@@ -355,6 +356,18 @@ const exportList = (list, ind, ctx) => {
                 out += `${pad}<if${attrs({expression: x(b.cond)})}>\n${pad}  <then>\n${exportList(b.then, ind + 2, ctx)}` +
                     `${pad}  </then>\n${pad}  <else>\n${exportList(b.else, ind + 2, ctx)}${pad}  </else>\n${pad}</if>\n`;
                 break;
+            case 'switch': {
+                ctx.hadSwitch = true;
+                const cases = Array.isArray(b.cases) ? b.cases : [];
+                let nested = b.default || [];
+                for (let i = cases.length - 1; i >= 0; i--) {
+                    const parts = splitCaseValues(cases[i].value);
+                    const cond = parts.length ? parts.map((v) => `(${b.expr}) = (${v})`).join(' or ') : 'false';
+                    nested = [createBlock('if', {cond, then: cases[i].body || [], 'else': nested})];
+                }
+                out += exportList(nested, ind, ctx);
+                break;
+            }
             case 'while':
             case 'dowhile': {
                 const tag = b.type === 'while' ? 'while' : 'do';
@@ -430,14 +443,16 @@ export const exportFprg = (program, warnings = []) => {
         `    <attribute name="name" value="${escapeXml(program.name || 'Program')}"/>\n  </attributes>\n`;
     const missing = new Set();
     let loopJump = false;
+    let hadSwitch = false;
     for (const f of program.functions) {
         const plan = returnPlan(f);
         if (plan.early) {
             warn(warnings, t('fprgreturn', {name: f.name}));
         }
-        const ctx = {missing, variable: plan.variable, loopJump: false};
+        const ctx = {missing, variable: plan.variable, loopJump: false, hadSwitch: false};
         const body = (plan.declare ? exportList([plan.declare], 3, ctx) : '') + exportList(plan.body, 3, ctx);
         loopJump = loopJump || ctx.loopJump;
+        hadSwitch = hadSwitch || ctx.hadSwitch;
         out += `  <function${attrs({name: f.name, type: f.returnType || 'None', variable: plan.variable})}>\n` +
             '    <parameters>\n' +
             f.params.map(
@@ -446,6 +461,9 @@ export const exportFprg = (program, warnings = []) => {
     }
     if (loopJump) {
         warn(warnings, t('fprgbreak'));
+    }
+    if (hadSwitch) {
+        warn(warnings, t('fprgswitch'));
     }
     if (missing.size) {
         warn(warnings, t('fprgbuiltin', {names: [...missing].join(', ')}));

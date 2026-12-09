@@ -22,7 +22,7 @@
  */
 import {usesTurtle} from './turtle';
 import {usesFiles} from './files';
-import {parseExpr} from './expr';
+import {parseExpr, splitCaseValues} from './expr';
 import {t} from './strings';
 import {labelOf} from './layout';
 
@@ -632,7 +632,48 @@ const noteLines = (b) => (typeof b.note === 'string' && b.note.trim() ?
  * @param {Array} list statements
  * @returns {Array}
  */
-const allBlocks = (list) => list.flatMap((b) => [b, ...allBlocks([...(b.then || []), ...(b.else || []), ...(b.body || [])])]);
+const allBlocks = (list) => list.flatMap((b) => [b, ...allBlocks([
+    ...(b.then || []), ...(b.else || []), ...(b.body || []),
+    ...(b.cases || []).flatMap((c) => c.body || []), ...(b.default || []),
+])]);
+
+const isIntLit = (s) => /^[+-]?\d+$/.test(s.trim());
+const isStrLit = (s) => /^"(?:[^"\\]|\\.)*"$/.test(s.trim());
+
+const switchHasBreak = (b) => {
+    const check = (list) => (list || []).some((x) => {
+        if (x.type === 'break') {
+            return true;
+        }
+        if (x.type === 'if') {
+            return check(x.then) || check(x.else);
+        }
+        if (x.type === 'switch') {
+            return (x.cases || []).some((c) => check(c.body)) || check(x.default);
+        }
+        return false;
+    });
+    return (b.cases || []).some((c) => check(c.body)) || check(b.default);
+};
+
+const switchCond = (expr, value) => {
+    const parts = splitCaseValues(value);
+    return parts.length ? parts.map((v) => `(${expr}) = (${v})`).join(' or ') : 'false';
+};
+
+const switchLiteralKind = (b) => {
+    const all = (b.cases || []).flatMap((c) => splitCaseValues(c.value));
+    if (!all.length) {
+        return null;
+    }
+    if (all.every(isIntLit)) {
+        return 'Integer';
+    }
+    if (all.every(isStrLit)) {
+        return 'String';
+    }
+    return null;
+};
 
 /**
  * Generate the program in a language.
@@ -1367,6 +1408,78 @@ export const generateLines = (language, program) => {
                 }
                 close(ind);
                 break;
+            case 'switch': {
+                const cases = b.cases || [];
+                const litKind = !switchHasBreak(b) ? switchLiteralKind(b) : null;
+                const nativeSwitch = litKind === 'Integer' ? ['c', 'cpp', 'java', 'csharp', 'js', 'pascal'].includes(lang) :
+                    (litKind === 'String' && ['java', 'csharp', 'js'].includes(lang));
+                if (nativeSwitch && pascal) {
+                    emit(ind, `case ${ex(b.expr)} of`);
+                    cases.forEach((c) => {
+                        const vals = splitCaseValues(c.value).map((v) => ex(v)).join(', ');
+                        emit(ind + 1, `${vals}: begin`);
+                        block(c.body || [], ind + 2);
+                        emit(ind + 1, 'end;');
+                    });
+                    if (b.default && b.default.length) {
+                        emit(ind + 1, 'else begin');
+                        block(b.default, ind + 2);
+                        emit(ind + 1, 'end;');
+                    }
+                    emit(ind, 'end;');
+                    break;
+                }
+                if (nativeSwitch) {
+                    emit(ind, `switch (${ex(b.expr)}) {`);
+                    cases.forEach((c) => {
+                        const vals = splitCaseValues(c.value);
+                        vals.forEach((v) => emit(ind + 1, `case ${ex(v)}:`));
+                        block(c.body || [], ind + 2);
+                        emit(ind + 2, 'break;');
+                    });
+                    if (b.default && b.default.length) {
+                        emit(ind + 1, 'default:');
+                        block(b.default, ind + 2);
+                        emit(ind + 2, 'break;');
+                    }
+                    emit(ind, '}');
+                    break;
+                }
+                if (!cases.length) {
+                    block(b.default || [], ind);
+                    break;
+                }
+                if (pascal) {
+                    cases.forEach((c, i) => {
+                        emit(ind, `${i ? 'else ' : ''}if ${ex(switchCond(b.expr, c.value))} then`);
+                        emit(ind, 'begin');
+                        block(c.body || [], ind + 1);
+                        emit(ind, i === cases.length - 1 && !(b.default && b.default.length) ? 'end;' : 'end');
+                    });
+                    if (b.default && b.default.length) {
+                        emit(ind, 'else');
+                        emit(ind, 'begin');
+                        block(b.default, ind + 1);
+                        emit(ind, 'end;');
+                    }
+                    break;
+                }
+                cases.forEach((c, i) => {
+                    const cond = ex(switchCond(b.expr, c.value));
+                    if (lang === 'python') {
+                        emit(ind, `${i ? 'elif' : 'if'} ${cond}:`);
+                    } else {
+                        emit(ind, `${i ? '} else if' : 'if'} (${cond}) {`);
+                    }
+                    block(c.body || [], ind + 1);
+                });
+                if (b.default && b.default.length) {
+                    emit(ind, lang === 'python' ? 'else:' : '} else {');
+                    block(b.default, ind + 1);
+                }
+                close(ind);
+                break;
+            }
             case 'while':
                 open({python: `while ${ex(b.cond)}`, pascal: `while ${ex(b.cond)} do`}[lang] || `while (${ex(b.cond)})`, ind);
                 inLoop([], () => block(b.body, ind + 1));
@@ -2459,6 +2572,102 @@ const generateTyped = (lang, program) => {
             case 'write':
             case 'close': emit(ind, `${L.comment} File: ${labelOf(b)}`); break;
             case 'if': ifStmt(b, ind); break;
+            case 'switch': {
+                const cases = b.cases || [];
+                const litKind = !switchHasBreak(b) ? switchLiteralKind(b) : null;
+                if (litKind && vb) {
+                    emit(ind, `Select Case ${ex(b.expr)}`);
+                    cases.forEach((c) => {
+                        emit(ind + 1, `Case ${splitCaseValues(c.value).map((v) => ex(v)).join(', ')}`);
+                        block(c.body || [], ind + 2);
+                    });
+                    if (b.default && b.default.length) {
+                        emit(ind + 1, 'Case Else');
+                        block(b.default, ind + 2);
+                    }
+                    emit(ind, 'End Select');
+                    break;
+                }
+                if (litKind && lang === 'go') {
+                    emit(ind, `switch ${ex(b.expr)} {`);
+                    cases.forEach((c) => {
+                        emit(ind + 1, `case ${splitCaseValues(c.value).map((v) => ex(v)).join(', ')}:`);
+                        block(c.body || [], ind + 2);
+                    });
+                    if (b.default && b.default.length) {
+                        emit(ind + 1, 'default:');
+                        block(b.default, ind + 2);
+                    }
+                    emit(ind, '}');
+                    break;
+                }
+                if (litKind && lang === 'kotlin') {
+                    emit(ind, `when (${ex(b.expr)}) {`);
+                    cases.forEach((c) => {
+                        emit(ind + 1, `${splitCaseValues(c.value).map((v) => ex(v)).join(', ')} -> {`);
+                        block(c.body || [], ind + 2);
+                        emit(ind + 1, '}');
+                    });
+                    if (b.default && b.default.length) {
+                        emit(ind + 1, 'else -> {');
+                        block(b.default, ind + 2);
+                        emit(ind + 1, '}');
+                    }
+                    emit(ind, '}');
+                    break;
+                }
+                if (litKind && lang === 'rust') {
+                    const head = litKind === 'String' ? `(${ex(b.expr)}).as_str()` : ex(b.expr);
+                    emit(ind, `match ${head} {`);
+                    cases.forEach((c) => {
+                        const vals = splitCaseValues(c.value).map((v) => (litKind === 'String' ? v.trim() : ex(v))).join(' | ');
+                        emit(ind + 1, `${vals} => {`);
+                        block(c.body || [], ind + 2);
+                        emit(ind + 1, '}');
+                    });
+                    emit(ind + 1, '_ => {');
+                    block(b.default || [], ind + 2);
+                    emit(ind + 1, '}');
+                    emit(ind, '}');
+                    break;
+                }
+                if (litKind && (lang === 'ts' || lang === 'php')) {
+                    emit(ind, `switch (${ex(b.expr)}) {`);
+                    cases.forEach((c) => {
+                        splitCaseValues(c.value).forEach((v) => emit(ind + 1, `case ${ex(v)}:`));
+                        block(c.body || [], ind + 2);
+                        emit(ind + 2, 'break;');
+                    });
+                    if (b.default && b.default.length) {
+                        emit(ind + 1, 'default:');
+                        block(b.default, ind + 2);
+                        emit(ind + 2, 'break;');
+                    }
+                    emit(ind, '}');
+                    break;
+                }
+                if (!cases.length) {
+                    block(b.default || [], ind);
+                    break;
+                }
+                cases.forEach((c, i) => {
+                    const cc = cond(switchCond(b.expr, c.value));
+                    if (vb) {
+                        emit(ind, `${i ? 'ElseIf' : 'If'} ${cc} Then`);
+                    } else if (lang === 'go' || lang === 'rust') {
+                        emit(ind, `${i ? '} else if' : 'if'} ${cc} {`);
+                    } else {
+                        emit(ind, `${i ? '} else if' : 'if'} (${cc}) {`);
+                    }
+                    block(c.body || [], ind + 1);
+                });
+                if (b.default && b.default.length) {
+                    emit(ind, vb ? 'Else' : '} else {');
+                    block(b.default, ind + 1);
+                }
+                emit(ind, vb ? 'End If' : '}');
+                break;
+            }
             case 'while': whileStmt(b, ind); break;
             case 'dowhile': doStmt(b, ind); break;
             case 'for': forStmt(b, ind); break;
@@ -2810,6 +3019,17 @@ const generatePseudo = (program) => {
                 list(b.else, ind + 1);
             }
             emit(ind, kw('endif'));
+        } else if (b.type === 'switch') {
+            emit(ind, `SWITCH ${b.expr}`);
+            (b.cases || []).forEach((c) => {
+                emit(ind + 1, `CASE ${c.value}:`);
+                list(c.body || [], ind + 2);
+            });
+            if (b.default && b.default.length) {
+                emit(ind + 1, `${t('switchdefault').toUpperCase()}:`);
+                list(b.default, ind + 2);
+            }
+            emit(ind, 'END SWITCH');
         } else if (b.type === 'while') {
             emit(ind, `${kw('while')} ${b.cond}`);
             list(b.body, ind + 1);

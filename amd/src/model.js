@@ -29,8 +29,8 @@ export const newId = () => `n${Date.now().toString(36)}${(counter++).toString(36
 
 export const VAR_TYPES = ['Integer', 'Real', 'String', 'Boolean'];
 
-export const BLOCK_TYPES = ['declare', 'assign', 'input', 'output', 'if', 'while', 'for', 'dowhile', 'call', 'return', 'break',
-    'continue', 'comment', 'forward', 'turn', 'pen', 'home', 'clear', 'open', 'read', 'write', 'close'];
+export const BLOCK_TYPES = ['declare', 'assign', 'input', 'output', 'if', 'switch', 'while', 'for', 'dowhile', 'call', 'return',
+    'break', 'continue', 'comment', 'forward', 'turn', 'pen', 'home', 'clear', 'open', 'read', 'write', 'close'];
 
 /** Longest comment of a block. */
 export const MAX_NOTE = 500;
@@ -41,6 +41,7 @@ const defaults = {
     input: () => ({target: 'x'}),
     output: () => ({expr: '"Hello"', newline: true}),
     'if': () => ({cond: 'x > 0', then: [], 'else': []}),
+    'switch': () => ({expr: 'x', cases: [{value: '1', body: []}, {value: '2', body: []}], 'default': []}),
     'while': () => ({cond: 'x < 10', body: []}),
     dowhile: () => ({cond: 'x < 10', body: []}),
     'for': () => ({variable: 'i', start: '1', end: '10', step: '1', body: []}),
@@ -83,6 +84,11 @@ export const createProgram = (name = 'Program') => ({
 export const childLists = (block) => {
     switch (block.type) {
         case 'if': return [['then', block.then], ['else', block.else]];
+        case 'switch': {
+            const lists = (block.cases || []).map((c, i) => [`case:${i}`, c.body]);
+            lists.push(['default', block.default]);
+            return lists;
+        }
         case 'while':
         case 'dowhile':
         case 'for': return [['body', block.body]];
@@ -159,7 +165,13 @@ export const copyBlock = (raw) => {
         if (key === 'id' || key === 'type') {
             continue;
         }
-        if (Array.isArray(block[key])) {
+        if (raw.type === 'switch' && key === 'cases') {
+            block.cases = Array.isArray(raw.cases) && raw.cases.length ?
+                raw.cases.map((c) => ({
+                    value: typeof c?.value === 'string' ? c.value : '',
+                    body: Array.isArray(c?.body) ? c.body.map(copyBlock).filter(Boolean) : [],
+                })) : defaults.switch().cases;
+        } else if (Array.isArray(block[key])) {
             block[key] = Array.isArray(raw[key]) ? raw[key].map(copyBlock).filter(Boolean) : [];
         } else if (typeof raw[key] === typeof block[key]) {
             block[key] = raw[key];
@@ -245,6 +257,7 @@ const EXPR_FIELDS = {
     input: ['target'],
     output: ['expr'],
     'if': ['cond'],
+    'switch': ['expr'],
     'while': ['cond'],
     dowhile: ['cond'],
     'for': ['start', 'end', 'step'],
@@ -269,11 +282,20 @@ export const renameFunction = (program, fn, name) => {
         return;
     }
     for (const f of program.functions) {
-        walk(f.body, (b) => (EXPR_FIELDS[b.type] || []).forEach((key) => {
-            if (typeof b[key] === 'string') {
-                b[key] = renameCalls(b[key], from, name);
+        walk(f.body, (b) => {
+            (EXPR_FIELDS[b.type] || []).forEach((key) => {
+                if (typeof b[key] === 'string') {
+                    b[key] = renameCalls(b[key], from, name);
+                }
+            });
+            if (b.type === 'switch' && Array.isArray(b.cases)) {
+                b.cases.forEach((c) => {
+                    if (typeof c.value === 'string') {
+                        c.value = renameCalls(c.value, from, name);
+                    }
+                });
             }
-        }));
+        });
     }
 };
 

@@ -131,7 +131,7 @@ const lineSvg = (it) => {
 export const showBranch = (root, ev) => {
     root.querySelectorAll('.tiny_algorithm-taken').forEach((n) => n.classList.remove('tiny_algorithm-taken'));
     if (ev) {
-        const key = `${ev.id}:${ev.taken ? 'T' : 'F'}`;
+        const key = ev.branch !== undefined ? `${ev.id}:${ev.branch}` : `${ev.id}:${ev.taken ? 'T' : 'F'}`;
         root.querySelectorAll('.tiny_algorithm-edge').forEach((n) => {
             if (n.dataset.branch === key) {
                 n.classList.add('tiny_algorithm-taken');

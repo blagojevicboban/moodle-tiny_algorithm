@@ -942,6 +942,12 @@ html.tiny_algorithm-noscroll body {
     stroke-width: 2.5;
 }
 
+.tiny_algorithm-case-row {
+    display: flex;
+    gap: .25rem;
+    margin-bottom: .25rem;
+}
+
 .tiny_algorithm-calltree-inspector {
     margin-top: .5rem;
     padding: .4rem .55rem;

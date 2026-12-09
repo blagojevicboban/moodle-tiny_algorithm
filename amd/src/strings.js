@@ -60,6 +60,7 @@ export const STR = {
         fprgtoolarge: 'The file is too large or too deeply nested.', fprgskipped: 'Unsupported element <{name}> was skipped.',
         fprgreturn: 'Flowgorithm returns a value only at the end of a function: the Return blocks of {name} that are not ' +
             'the last step became assignments, so the function goes on after them.',
+        fprgswitch: 'Flowgorithm has no Switch block; exported as nested If blocks.',
         fprgbreak: 'Flowgorithm has no Break and Continue blocks; they were left out.',
         fprgbuiltin: 'Flowgorithm does not have these functions: {names}.',
         finished: 'Program finished.', error: 'Error',
@@ -68,6 +69,7 @@ export const STR = {
         'f.expr': 'Expression', 'f.newline': 'New line', 'f.cond': 'Condition', 'f.variable': 'Variable', 'f.start': 'From',
         'f.end': 'To', 'f.step': 'Step', 'f.text': 'Text',
         'b.declare': 'Declare', 'b.assign': 'Assign', 'b.input': 'Input', 'b.output': 'Output', 'b.if': 'If',
+        'b.switch': 'Switch',
         'b.for': 'For', 'b.while': 'While', 'b.dowhile': 'Do … While', 'b.call': 'Call', 'b.return': 'Return',
         'b.comment': 'Comment', 'b.break': 'Break', 'b.continue': 'Continue',
         noreturn: '{name} may end without Return: a call of it then has no value.',
@@ -276,6 +278,7 @@ export const STR = {
         orderresult: 'Blocks in their place: {placed} of {total}. The marked blocks are not where they belong.',
         orderdone: 'Every block is in its place.',
         strictinit: 'Strict: a variable must get a value before it is used (as in C, C++, Java)',
+        switchcases: 'Cases', addcase: 'Add case', switchdefault: 'Default',
         noinitwarn: 'In {name} these variables may be used before they get a value: {names}. ' +
             'Here they start as 0 or empty; in C or C++ their value would be unknown.',
         noinitwarnstrict: 'In {name} these variables may be used before they get a value: {names}. ' +

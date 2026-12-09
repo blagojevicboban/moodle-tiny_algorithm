@@ -24,13 +24,13 @@
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {parseExpr} from './expr';
+import {parseExpr, splitCaseValues} from './expr';
 
 const BASIC = ['Integer', 'Real', 'String', 'Boolean'];
 
 /** Fields of each kind of block that are read before it runs (the condition of a Do loop is read after its body). */
 const READS = {
-    assign: ['expr'], output: ['expr'], 'if': ['cond'], 'while': ['cond'], 'for': ['start', 'end', 'step'],
+    assign: ['expr'], output: ['expr'], 'if': ['cond'], 'switch': ['expr'], 'while': ['cond'], 'for': ['start', 'end', 'step'],
     call: ['expr'], 'return': ['expr'], write: ['expr'], forward: ['distance'], turn: ['angle'], declare: ['size', 'size2'],
 };
 
@@ -128,6 +128,15 @@ export const unsetReads = (fn) => {
                 return name ? set.add(name) : set;
             case 'if':
                 return both(run(b.then, set), run(b.else, set));
+            case 'switch': {
+                const cases = Array.isArray(b.cases) ? b.cases : [];
+                cases.forEach((c) => splitCaseValues(c.value).forEach((v) => read(readsOf(v), set)));
+                let acc = run(b.default, set);
+                for (const c of cases) {
+                    acc = both(acc, run(c.body, set));
+                }
+                return acc;
+            }
             case 'while':
                 run(b.body, set);
                 return set;
