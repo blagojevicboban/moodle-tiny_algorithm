@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.33.0 – 2026-12-09 (stable)
+
+- **Switch / Case block:** multi-way branching in the editor, layout, interpreter, initialization check, outline, Flowgorithm import and export, and code generation for 14 languages.
+- **Code to diagram:** turn C, C++, Java and C# code into a flowchart.
+- **CodeLab XML export:** export an exercise as CodeLab XML.
+- **Call tree:** click a call node to inspect its local variables and stack.
+- **Touch and tablet:** several improvements to the editor on touch screens.
+
 ## 2.32.1 - 2026-12-05 (stable)
 - Added pix/icon.svg, the plugin icon for the admin pages.
 
