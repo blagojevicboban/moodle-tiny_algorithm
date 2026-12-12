@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.37.0 – 2026-12-13 (stable)
+
+- **Mutations for find-the-bug questions:** a new module `mutate` lists the small changes of one expression of an algorithm (a comparison such as < instead of <=, + instead of -, and instead of or, a whole number one more or one less, the end of a For loop one more or one less), keeps the ones the tests notice and checks a student's fix with the tests. Used by qtype_algorithm 2.30.0.
+
 ## 2.36.1 – 2026-12-13 (stable)
 
 - **Translations:** the strings added in 2.34–2.36 (compare, test explanation, Switch, sound) are translated into the 12 other languages (bs, cs, de, es, fr, hr, it, mk, pl, pt, sk, sl).
