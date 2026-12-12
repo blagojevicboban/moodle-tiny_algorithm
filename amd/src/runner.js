@@ -39,6 +39,7 @@ import {SELECTED, blockAt, markCode, nextBlock, revealNode, showCode} from './co
 import {readLine} from './consoleinput';
 import {Timeline, replayTo} from './timeline';
 import {openComplexity, sizeTargets} from './complexity';
+import {openCompare} from './compare';
 import {TEMPLATES} from './templates';
 import {applyStrict} from './model';
 import {openOutline} from './outline';
@@ -127,6 +128,8 @@ export class AlgorithmRunner {
             el('span', {'class': 'tiny_algorithm-grow'}),
             btn('trace', () => openTrace(this.root, this.trace, {cut: this.traceCut, select: (id) => this.showBlock(id)})),
             btn('outline', () => openOutline(this.root, this.program, (fn, id) => id && this.showBlock(id))));
+        this.bar.append(btn('compare', () => openCompare(this.root, this.program, {others: TEMPLATES.map((tmpl) => ({
+            label: tmpl.title || tmpl.fallbackTitle, build: tmpl.build}))})));
         // How fast the algorithm grows, when it has a size n (a value it reads or an Assign such as n = 8).
         if (sizeTargets(this.program).length) {
             this.bar.append(btn('complexity', () => openComplexity(this.root, this.program, {others: TEMPLATES.map((tmpl) => ({

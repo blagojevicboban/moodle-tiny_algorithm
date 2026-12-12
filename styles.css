@@ -2268,3 +2268,41 @@ html.tiny_algorithm-noscroll body {
     line-height: 1;
     padding: 0 .4rem;
 }
+
+/* Compare: two algorithms on the same input */
+.tiny_algorithm-cmp-table td {
+    min-width: 10rem;
+}
+
+.tiny_algorithm-cmp-bar {
+    height: .5rem;
+    border-radius: .25rem;
+}
+
+.tiny_algorithm-cmp-bar-a {
+    background: #1f6feb;
+}
+
+.tiny_algorithm-cmp-bar-b {
+    background: #d9480f;
+}
+
+.tiny_algorithm-cmp-lock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    margin: .5rem 0;
+}
+
+.tiny_algorithm-cmp-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+.tiny_algorithm-cmp-out {
+    min-height: 4rem;
+    max-height: 12rem;
+    overflow: auto;
+}

@@ -47,6 +47,7 @@ import {pickLanguage, rememberLanguage} from './codelang';
 import {SELECTED, blockAt, markCode, nextBlock, revealNode, showCode} from './codeview';
 import {TEMPLATES} from './templates';
 import {openComplexity} from './complexity';
+import {openCompare} from './compare';
 import {importPython} from './codeimport';
 import {detectCodeLang, importCFamily} from './codeimport_c';
 import {importFprg, exportFprg} from './flowgorithm';
@@ -1736,6 +1737,7 @@ export class AlgorithmEditor {
             }
         }}, ...files, ...(this.parsons ? [] : [item('records', () => this.showRecords())]),
             item('trace', () => this.showTrace()), item('complexity', () => this.showComplexity()),
+            item('compare', () => this.showCompare()),
             item('exprhelp', () => openHelp(this.root)), item('outline', () => this.showOutline()),
             item('shortcuts', () => openShortcuts(this.root)));
         this.btnFile.after(this.fileMenu);
@@ -1907,6 +1909,11 @@ export class AlgorithmEditor {
 
     showComplexity() {
         openComplexity(this.root, cloneProgram(this.program), {others: TEMPLATES.map((tmpl) => ({
+            label: tmpl.title || tmpl.fallbackTitle, build: tmpl.build}))});
+    }
+
+    showCompare() {
+        openCompare(this.root, cloneProgram(this.program), {others: TEMPLATES.map((tmpl) => ({
             label: tmpl.title || tmpl.fallbackTitle, build: tmpl.build}))});
     }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.36.0 – 2026-12-12 (stable)
+
+- **Compare two algorithms:** a new Compare… dialog (File menu in the editor, button in the viewer) runs the algorithm and one of the examples on the same input and shows steps, decisions and writes to arrays as bars, whether the outputs are the same, and the output of both after the same number of steps (slider).
+
 ## 2.35.0 – 2026-12-12 (stable)
 
 - **Prediction questions (with qtype_algorithm 2.29):** new module predict.js lists the blocks a teacher can ask about and computes the value a variable has just before a block runs (the n-th time or the last time).
