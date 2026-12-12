@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.36.1 – 2026-12-13 (stable)
+
+- **Translations:** the strings added in 2.34–2.36 (compare, test explanation, Switch, sound) are translated into the 12 other languages (bs, cs, de, es, fr, hr, it, mk, pl, pt, sk, sl).
+
 ## 2.36.0 – 2026-12-12 (stable)
 
 - **Compare two algorithms:** a new Compare… dialog (File menu in the editor, button in the viewer) runs the algorithm and one of the examples on the same input and shows steps, decisions and writes to arrays as bars, whether the outputs are the same, and the output of both after the same number of steps (slider).
