@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.35.0 – 2026-12-12 (stable)
+
+- **Prediction questions (with qtype_algorithm 2.29):** new module predict.js lists the blocks a teacher can ask about and computes the value a variable has just before a block runs (the n-th time or the last time).
+
 ## 2.34.0 – 2026-12-12 (stable)
 
 - **Why a test failed:** under the first different line of a failed test, the tests panel names the block that wrote the wrong line (or the last block that ran when output is missing) and the values of the variables before it. Call tests and runs that stop with an error are not explained.

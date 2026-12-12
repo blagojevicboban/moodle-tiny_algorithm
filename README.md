@@ -10,7 +10,7 @@
 export Flowgorithm `.fprg` files and generate pseudo-code and **Python**, **C**, **C++**, **Java**, **C#**, **JavaScript**, **TypeScript**, **PHP**, **Pascal**, **Visual Basic .NET**, **Go**, **Rust** or **Kotlin** code -
 without leaving the editor.
 
-> Status: **stable** (2.34). Inspired by Flowgorithm, not affiliated with it.
+> Status: **stable** (2.35). Inspired by Flowgorithm, not affiliated with it.
 >
 > 🌐 **Live demo:** [demo.codelabedu.com](https://demo.codelabedu.com) (log in as a guest, or use `teacher` / `student` with password `Demo-2026`; reset every night)
 >
