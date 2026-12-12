@@ -25,6 +25,8 @@ import {RANDOM_SEED, execute} from './interpreter';
 import {decodeData, serialize} from './model';
 import {errorText, fill, t as tr} from './strings';
 import {aiBox, testProblem} from './aibox';
+import {blockLabel} from './session';
+import {explainFailure, varsText} from './divergence';
 
 /** Step limit for one test run, so that an endless loop fails the test instead of freezing the page. */
 export const MAX_STEPS = 200000;
@@ -537,6 +539,32 @@ export class TestsPanel {
         return el('label', {}, el('span', {}, this.t('expected')), area);
     }
 
+    /**
+     * Which block first wrote a wrong line, and the values before it (nothing for call tests and other cases).
+     *
+     * @param {Object} tc the test
+     * @returns {HTMLElement[]}
+     */
+    explanation(tc) {
+        if (!this.getProgram) {
+            return [];
+        }
+        const program = this.getProgram();
+        const why = explainFailure(program, tc, this.check);
+        if (!why) {
+            return [];
+        }
+        const key = {wrong: 'diffwrong', extra: 'diffextra', missing: 'diffmissing'}[why.kind];
+        const out = [el('div', {'class': 'tiny_algorithm-test-note tiny_algorithm-test-why'}, this.t(key, {
+            n: why.line + 1, block: blockLabel(program, why.id), expected: why.expected, got: why.got,
+        }))];
+        const vars = varsText(why.vars);
+        if (vars) {
+            out.push(el('div', {'class': 'tiny_algorithm-test-note tiny_algorithm-test-vars'}, this.t('diffvars', {vars})));
+        }
+        return out;
+    }
+
     studentRow(tc, i) {
         const r = this.results && this.results[i];
         const mark = r ? el('span', {'class': `tiny_algorithm-test-mark ${r.pass ? 'tiny_algorithm-pass' : 'tiny_algorithm-fail'}`,
@@ -563,6 +591,7 @@ export class TestsPanel {
                 row.append(el('div', {'class': 'tiny_algorithm-error'}, `${tr('error', this.lang)}: ${r.error}`));
             } else if (r.diffLine >= 0) {
                 row.append(el('div', {'class': 'tiny_algorithm-test-note'}, this.t('difffirst', {n: r.diffLine + 1})));
+                row.append(...this.explanation(tc));
             }
             if (this.codeConfig.ai && this.getProgram) {
                 // With AI hints on the site: a hint about this test (never the solution).

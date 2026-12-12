@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.34.0 – 2026-12-12 (stable)
+
+- **Why a test failed:** under the first different line of a failed test, the tests panel names the block that wrote the wrong line (or the last block that ran when output is missing) and the values of the variables before it. Call tests and runs that stop with an error are not explained.
+
 ## 2.33.0 – 2026-12-09 (stable)
 
 - **Switch / Case block:** multi-way branching in the editor, layout, interpreter, initialization check, outline, Flowgorithm import and export, and code generation for 14 languages.
