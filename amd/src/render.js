@@ -61,6 +61,18 @@ const lockIcon = (it) => {
         `stroke-width="1.5"/></g>`;
 };
 
+/**
+ * Class names and corner marks of a block: unreachable, gap, locked, comment.
+ *
+ * @param {Object} it shape
+ * @returns {{cls: string, marks: string}}
+ */
+const decorations = (it) => ({
+    cls: [it.faded ? 'tiny_algorithm-node tiny_algorithm-unreachable' : 'tiny_algorithm-node',
+        it.gap ? 'tiny_algorithm-gap' : '', it.locked ? 'tiny_algorithm-locked' : ''].filter(Boolean).join(' '),
+    marks: (it.note ? noteIcon(it) : '') + (it.locked ? lockIcon(it) : ''),
+});
+
 const shapeSvg = (it, editable = false) => {
     const {x, y, w, h} = it;
     const fill = COLORS.fill[it.shape] || '#fff';
@@ -99,13 +111,10 @@ const shapeSvg = (it, editable = false) => {
         : `<text x="${x + w / 2}" y="${y + h / 2}" ${attrsText}>${esc(it.text)}</text>`;
     const focus = editable && !['start', 'end'].includes(it.type) ?
         ` tabindex="-1" role="button" aria-label="${esc(`${tr(`b.${it.type}`)}: ${it.text}`)}"` : '';
-    const cls = (it.faded ? 'tiny_algorithm-node tiny_algorithm-unreachable' : 'tiny_algorithm-node') +
-        (it.gap ? ' tiny_algorithm-gap' : '') +
-        (it.locked ? ' tiny_algorithm-locked' : '');
+    const {cls, marks} = decorations(it);
     // The comment: a tooltip in the editor and the viewer; a title in a saved picture.
     const note = it.note ? ` data-note="${esc(it.note)}"` : '';
     const title = it.note && !editable ? `<title>${esc(it.note)}</title>` : '';
-    const marks = (it.note ? noteIcon(it) : '') + (it.locked ? lockIcon(it) : '');
     return `<g class="${cls}" data-id="${esc(it.id)}"${focus}${note}>${title}${body}${text}${marks}</g>`;
 };
 
