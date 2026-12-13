@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.41.0 – 2026-12-14 (stable)
+
+- **Pseudocode to diagram:** the code import (File menu) also reads the pseudocode of a textbook, English or Serbian keywords: x <- 1, x := 1 or x = 1; if / else if / else with end if; while with end while; repeat ... until; for i = a to b (step, downto) with end for or next; function with return; read / input and print / write (& joins values); integer, real and string declarations, arrays such as integer a[10]; mod, div, and, or, not, <> and = in a condition. It is found automatically or chosen in the list. A line that is not understood stays as a comment and is listed.
+
 ## 2.40.0 – 2026-12-14 (stable)
 
 - **Call tree, animated:** a call grows in when it is made and pulses when it returns (not with reduced motion).
