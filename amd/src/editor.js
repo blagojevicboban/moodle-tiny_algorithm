@@ -52,6 +52,7 @@ import {openCompare} from './compare';
 import {importPython} from './codeimport';
 import {detectCodeLang, importCFamily} from './codeimport_c';
 import {importPseudocode, looksLikePseudo} from './codeimport_pseudo';
+import {printAlgorithm} from './printpage';
 import {importFprg, exportFprg} from './flowgorithm';
 import {errorText, t as tr} from './strings';
 import {Zoom} from './zoom';
@@ -1509,6 +1510,12 @@ export class AlgorithmEditor {
         }
     }
 
+    /** Print the diagram and its code on one page (the browser's print dialog also saves a PDF). */
+    printPage() {
+        printAlgorithm(this.program, this.codeLang, {title: this.program.name || 'Algorithm',
+            diagram: this.t('printdiagram'), code: this.t('printcode')});
+    }
+
     /**
      * Download all functions as one picture. The SVG keeps the model, so it can be inserted and edited again.
      *
@@ -1773,6 +1780,7 @@ export class AlgorithmEditor {
             item('export', () => this.exportFile()),
             item('copyimage', () => this.copyImage()),
             item('exportsvg', () => this.exportImage('svg')), item('exportpng', () => this.exportImage('png')),
+            item('printpage', () => this.printPage()),
             el('hr', {'class': 'dropdown-divider'})] : [];
         this.fileMenu = el('div', {'class': 'tiny_algorithm-filemenu', role: 'menu', onkeydown: (ev) => {
             const items = [...this.fileMenu.querySelectorAll('[role="menuitem"]')];
