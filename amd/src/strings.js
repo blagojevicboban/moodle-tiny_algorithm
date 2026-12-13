@@ -305,6 +305,8 @@ export const STR = {
         calltreeempty: 'The calls of the functions appear here as a tree when the algorithm runs or steps.',
         calltreesummary: 'Calls: {calls} · repeated: {repeated} · deepest: {depth}',
         calltreemore: '{count} more calls are not drawn',
+        calltreememo: 'Remember results (fade the calls a memory would skip)',
+        calltreememosaved: 'a memory would skip {saved} calls',
         arraycut: 'Only the first {shown} of {length} elements are shown.', arrayvalues: '{name}: {values}',
         arrayrange: 'Range {low} to {high}: elements {from} to {to}',
         arraycounts: 'Comparisons: {compares} · Swaps: {swaps} · Element reads: {reads} · Element writes: {writes}',

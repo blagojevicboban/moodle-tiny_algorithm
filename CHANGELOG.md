@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.40.0 – 2026-12-14 (stable)
+
+- **Call tree, animated:** a call grows in when it is made and pulses when it returns (not with reduced motion).
+- **Remember results:** a new option of the call tree fades the calls that a memory (memoization) would skip, the calls under a call made again with the arguments of a call that has already returned, and says how many calls it would skip. The call answered from memory is green.
+
 ## 2.39.0 – 2026-12-14 (stable)
 
 - **Stacks, queues and heaps in the Arrays panel:** an array can be drawn as a stack, a queue or a binary tree (a heap kept in an array), chosen in a list on its card; an array named stack, queue or heap starts in that drawing. A stack and a queue fade the places that hold no element, from the variables top, tos, sp, size, count, front, head, rear and tail; the other index variables still point at their element, and the elements read and written keep their colours. The tree shows up to 31 elements.

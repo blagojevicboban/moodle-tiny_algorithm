@@ -143,6 +143,38 @@ export class CallTreeModel {
 }
 
 /**
+ * The calls that remembering results (memoization) would not need: a call that is made again with the arguments of a call
+ * that has already returned is answered from memory, so the calls it made are skipped.
+ *
+ * @param {Object} root root call of the tree
+ * @returns {{hits: Set<Object>, saved: Set<Object>}} the calls answered from memory and the calls under them
+ */
+export const memoSkips = (root) => {
+    const hits = new Set();
+    const saved = new Set();
+    const known = new Set();
+    const mark = (node) => node.children.forEach((c) => {
+        saved.add(c);
+        mark(c);
+    });
+    const visit = (node) => {
+        if (known.has(node.key)) {
+            hits.add(node);
+            mark(node);
+            return;
+        }
+        node.children.forEach(visit);
+        if (node.done) {
+            known.add(node.key);
+        }
+    };
+    if (root) {
+        visit(root);
+    }
+    return {hits, saved};
+};
+
+/**
  * Place the nodes of a tree: the leaves side by side, each call centred above its calls.
  *
  * @param {Object} root
@@ -212,6 +244,17 @@ export class CallTreeView {
         this.inspector.hidden = true;
         this.frameWatch = new Watch(lang);
         this.selected = null;
+        // Remember results: the calls that memoization would skip are faded.
+        this.memo = false;
+        this.shown = new WeakMap();
+        this.memoBox = el('label', 'tiny_algorithm-calltree-memo');
+        this.memoCheck = el('input');
+        this.memoCheck.type = 'checkbox';
+        this.memoCheck.addEventListener('change', () => {
+            this.memo = this.memoCheck.checked;
+            this.draw();
+        });
+        this.memoBox.append(this.memoCheck, ' ', t('calltreememo', null, lang));
         this.reset();
     }
 
@@ -222,6 +265,7 @@ export class CallTreeView {
         this.inspector.hidden = true;
         this.inspector.replaceChildren();
         this.frameWatch.clear();
+        this.shown = new WeakMap();
         this.root.replaceChildren(this.empty);
     }
 
@@ -303,6 +347,19 @@ export class CallTreeView {
         if (item.parent && this.model.isRepeated(n)) {
             classes.push('tiny_algorithm-calltree-repeated');
         }
+        if (this.skips && this.skips.saved.has(n)) {
+            classes.push('tiny_algorithm-calltree-saved');
+        } else if (this.skips && this.skips.hits.has(n)) {
+            classes.push('tiny_algorithm-calltree-hit');
+        }
+        // A call drawn for the first time grows in; a call that has just returned pulses.
+        const before = this.shown.get(n);
+        if (!before) {
+            classes.push('tiny_algorithm-calltree-new');
+        } else if (n.done && !before.done) {
+            classes.push('tiny_algorithm-calltree-returned');
+        }
+        this.shown.set(n, {done: n.done});
         if (n === this.selected) {
             classes.push('tiny_algorithm-calltree-selected');
         }
@@ -339,7 +396,11 @@ export class CallTreeView {
         const longest = Math.max(4, ...this.labels(m.root));
         const slot = Math.ceil(longest * CHAR_W + GAP * 2);
         const {nodes, width, height} = layoutTree(m.root, slot);
-        const text = t('calltreesummary', {calls: m.count, repeated: m.repeated, depth: m.deepest}, this.lang);
+        let text = t('calltreesummary', {calls: m.count, repeated: m.repeated, depth: m.deepest}, this.lang);
+        this.skips = this.memo ? memoSkips(m.root) : null;
+        if (this.skips) {
+            text = `${text} · ${t('calltreememosaved', {saved: this.skips.saved.size}, this.lang)}`;
+        }
         this.summary.textContent = m.hidden ? `${text} · ${t('calltreemore', {count: m.hidden}, this.lang)}` : text;
         const onPath = new Set(m.path.filter(Boolean));
         const current = m.current;
@@ -360,7 +421,7 @@ export class CallTreeView {
         });
         this.scroller.replaceChildren(pic);
         this.drawInspector();
-        this.root.replaceChildren(this.summary, this.scroller, this.inspector);
+        this.root.replaceChildren(this.memoBox, this.summary, this.scroller, this.inspector);
         // Keep the running call in sight.
         if (currentItem && !this.selected && this.scroller.clientWidth) {
             const left = currentItem.x - this.scroller.clientWidth / 2;

@@ -24,7 +24,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram} from '../amd/src/model.js';
 import {execute, runSync} from '../amd/src/interpreter.js';
-import {CallTreeModel, MAX_NODES, layoutTree, usesCalls} from '../amd/src/calltree.js';
+import {CallTreeModel, MAX_NODES, layoutTree, memoSkips, usesCalls} from '../amd/src/calltree.js';
 import {TEMPLATES} from '../amd/src/templates.js';
 
 const template = (id) => TEMPLATES.find((t) => t.id === id).build();
@@ -178,4 +178,24 @@ test('stepping updates only the running frame variables while keeping parent fra
         res = gen.next(ev.event === 'input' ? '3' : undefined);
     }
     assert.deepEqual(midState, {mainN: 3, f3N: 3, f2N: 2});
+});
+
+test('remembering results skips the calls made again with the arguments of a finished call', () => {
+    const m = treeOf(template('fibonacci_rec'), ['5']);
+    const all = [];
+    const walk = (n) => {
+        all.push(n);
+        n.children.forEach(walk);
+    };
+    walk(m.root);
+    const {hits, saved} = memoSkips(m.root);
+    assert.equal(all.length, 16, 'Main and the 15 calls of fib(5)');
+    // The calls that remain: each distinct call once, and the calls answered from memory.
+    const kept = all.filter((n) => !saved.has(n));
+    assert.equal(kept.length - hits.size, 7, 'Main and six different calls are computed');
+    assert.ok(hits.size >= 3);
+    hits.forEach((n) => assert.ok(!saved.has(n)));
+    // No call under a call answered from memory stays.
+    hits.forEach((n) => n.children.forEach((c) => assert.ok(saved.has(c))));
+    assert.equal(memoSkips(null).saved.size, 0);
 });

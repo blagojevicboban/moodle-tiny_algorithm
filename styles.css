@@ -950,6 +950,48 @@ html.tiny_algorithm-noscroll body {
     fill: #fff;
 }
 
+.tiny_algorithm-calltree-hit rect {
+    fill: #bbf7d0;
+    stroke: #15803d;
+}
+
+.tiny_algorithm-calltree-saved {
+    opacity: .25;
+}
+
+.tiny_algorithm-calltree-memo {
+    display: block;
+    font-size: .8rem;
+}
+
+@keyframes tiny_algorithm-calltree-grow {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes tiny_algorithm-calltree-pulse {
+    50% {
+        transform: scale(1.12);
+    }
+}
+
+.tiny_algorithm-calltree-new {
+    animation: tiny_algorithm-calltree-grow .35s ease-out;
+}
+
+.tiny_algorithm-calltree-returned {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: tiny_algorithm-calltree-pulse .4s ease-in-out;
+}
+
 .tiny_algorithm-calltree-selected rect {
     stroke: #7c3aed;
     stroke-width: 2.5;
