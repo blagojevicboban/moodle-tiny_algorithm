@@ -106,6 +106,19 @@ export const walk = (list, fn) => {
 };
 
 /**
+ * Does a block, or a block inside it, have the mark of a locked block (set by a teacher in the starting template)?
+ *
+ * @param {Object} block block
+ * @returns {boolean}
+ */
+export const hasLocked = (block) => {
+    if (block.locked === true) {
+        return true;
+    }
+    return childLists(block).some(([, list]) => (list || []).some(hasLocked));
+};
+
+/**
  * Find a block by id; returns {block, list, index} or null.
  *
  * @param {Object} program program model

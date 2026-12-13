@@ -23,9 +23,10 @@
  */
 import {
     MAX_NOTE, applyStrict, blocksFromText, blocksToText, canMoveBlock, cloneProgram, copyBlock, createBlock, createProgram,
-    findBlock, moveBlock, renameFunction, walk,
+    findBlock, hasLocked, moveBlock, renameFunction, walk,
 } from './model';
 import {extractModel, renderFunction, renderProgram, showBranch} from './render';
+import {labelOf} from './layout';
 import {runSession} from './session';
 import {Timeline, replayTo} from './timeline';
 import {openDialog, openShortcuts, showToast} from './dialog';
@@ -138,10 +139,13 @@ export class AlgorithmEditor {
      * @param {Object} [options.codeConfig] code languages of the site and the course (tiny_algorithm/codelang)
      * @param {boolean} [options.parsons] a Parsons problem: the blocks can only be moved, nested and deleted
      * @param {boolean} [options.gaps] a fill-the-gaps problem: only the emptied fields of the blocks (block.gaps) are typed
+     * @param {boolean} [options.lockTools] the teacher's editor of a starting template: blocks can be locked and unlocked and
+     *     nothing is protected; otherwise a locked block (block.locked) cannot be changed, moved or deleted
      */
     constructor(container, {program = null, lang = null, onChange = null, showCode = true, fileTools = true,
-            chooseLanguage = false, codeConfig = {}, parsons = false, gaps = false} = {}) {
+            chooseLanguage = false, codeConfig = {}, parsons = false, gaps = false, lockTools = false} = {}) {
         this.lang = lang;
+        this.lockTools = lockTools;
         // A Parsons problem (qtype_algorithm): the blocks are given; they can only be moved, nested and deleted.
         // A fill-the-gaps problem gives them too, but they stay in place: only their empty fields are typed. Both add no
         // blocks and no functions (this.parsons); the gaps also move and delete none (this.gaps).
@@ -165,6 +169,26 @@ export class AlgorithmEditor {
         this.codeLang = this.codeChoice.lang;
         this.build(container);
         this.refresh();
+    }
+
+    /**
+     * Is a block locked for this editor (it cannot be changed)?
+     *
+     * @param {Object} block block
+     * @returns {boolean}
+     */
+    isLocked(block) {
+        return !this.lockTools && block.locked === true;
+    }
+
+    /**
+     * Is a block (or a block inside it) locked for this editor, so it cannot be moved or deleted?
+     *
+     * @param {Object} block block
+     * @returns {boolean}
+     */
+    isProtected(block) {
+        return !this.lockTools && hasLocked(block);
     }
 
     t(key) {
@@ -635,6 +659,12 @@ export class AlgorithmEditor {
             return;
         }
         const b = found.block;
+        if (this.isLocked(b)) {
+            // A locked block of the template: its fields are not shown; blocks can still be added around it.
+            this.props.replaceChildren(paneTitle(this.t(`b.${b.type}`)), el('p', {}, labelOf(b)),
+                el('p', {'class': 'small text-muted'}, this.t('lockedhint')));
+            return;
+        }
         if (this.gaps) {
             // A fill-the-gaps problem: only the emptied fields of a block can be typed.
             const open = Array.isArray(b.gaps) ? b.gaps : [];
@@ -670,6 +700,13 @@ export class AlgorithmEditor {
             el('div', {'class': 'tiny_algorithm-actions'},
             act(this.t('up'), () => this.move(-1)), act(this.t('down'), () => this.move(1)),
             act(this.t('duplicate'), () => this.duplicate()),
+            ...(this.lockTools ? [act(this.t(b.locked ? 'unlock' : 'lock'), () => this.commit(() => {
+                if (b.locked) {
+                    delete b.locked;
+                } else {
+                    b.locked = true;
+                }
+            }))] : []),
             act(this.t('delete'), () => this.deleteSelected(), 'btn-outline-danger')));
     }
 
@@ -1002,6 +1039,7 @@ export class AlgorithmEditor {
                 navigator.clipboard.writeText(clipboard).catch(() => null);
             }
         };
+        const keep = this.isProtected(findBlock(this.program, id).block);
         const actions = this.parsons ? [['moveto', () => this.startPlacing(id, false)]] : [
             ['copy', copy],
             ['cut', () => {
@@ -1032,6 +1070,10 @@ export class AlgorithmEditor {
             this.refocus = true;
             this.deleteSelected();
         }]);
+        if (keep) {
+            // A locked block cannot be cut, moved or deleted.
+            actions.splice(0, actions.length, ...actions.filter(([key]) => !['cut', 'moveto', 'delete'].includes(key)));
+        }
         const at = keyboard && target() ? target().getBoundingClientRect() : null;
         const x = at ? at.right : e.clientX;
         const y = at ? at.top : e.clientY;
@@ -1072,7 +1114,8 @@ export class AlgorithmEditor {
      * @param {boolean} copy true to put a copy there, false to move the block
      */
     startPlacing(id, copy) {
-        if (this.gaps) {
+        const at = findBlock(this.program, id);
+        if (this.gaps || (!copy && at && this.isProtected(at.block))) {
             return;
         }
         this.endPlacing();
@@ -1158,7 +1201,9 @@ export class AlgorithmEditor {
 
     deleteSelected() {
         const f = this.gaps ? null : findBlock(this.program, this.selected);
-        if (f) {
+        if (f && this.isProtected(f.block)) {
+            showToast(this.root, this.t('lockedhint'));
+        } else if (f) {
             this.commit(() => {
                 f.list.splice(f.index, 1);
                 this.selected = null;
@@ -1260,7 +1305,11 @@ export class AlgorithmEditor {
     // ---- Dragging blocks (mouse, pen and touch) --------------------------------------------------------------------------
 
     onPointerDown(e) {
-        const node = !this.running && !this.gaps && e.button === 0 && e.target.closest('.tiny_algorithm-node[role="button"]');
+        let node = !this.running && !this.gaps && e.button === 0 && e.target.closest('.tiny_algorithm-node[role="button"]');
+        const at = node ? findBlock(this.program, node.dataset.id) : null;
+        if (at && this.isProtected(at.block)) {
+            node = null; // A locked block (or one with a locked block inside) stays where it is.
+        }
         this.press = node ? {id: node.dataset.id, x: e.clientX, y: e.clientY, pointer: e.pointerId, node} : null;
         clearTimeout(this.longPress);
         if (node && e.pointerType === 'touch') {
@@ -1356,7 +1405,7 @@ export class AlgorithmEditor {
     move(dir) {
         const f = this.gaps ? null : findBlock(this.program, this.selected);
         const to = f ? f.index + dir : -1;
-        if (f && to >= 0 && to < f.list.length) {
+        if (f && !this.isProtected(f.block) && to >= 0 && to < f.list.length) {
             this.commit(() => {
                 [f.list[f.index], f.list[to]] = [f.list[to], f.list[f.index]];
             });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.38.0 – 2026-12-13 (stable)
+
+- **Locked blocks:** a block of a starting template can be locked (padlock). In the editor a locked block cannot be changed, moved, cut or deleted (and neither can a block with a locked block inside it); blocks can still be added before, after and inside it. The teacher's template editor (option lockTools) has Lock / Unlock in the panel of a block and shows nothing as protected. Used by qtype_algorithm 2.31.0.
+
 ## 2.37.0 – 2026-12-13 (stable)
 
 - **Mutations for find-the-bug questions:** a new module `mutate` lists the small changes of one expression of an algorithm (a comparison such as < instead of <=, + instead of -, and instead of or, a whole number one more or one less, the end of a For loop one more or one less), keeps the ones the tests notice and checks a student's fix with the tests. Used by qtype_algorithm 2.30.0.

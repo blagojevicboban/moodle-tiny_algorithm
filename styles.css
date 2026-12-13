@@ -1269,6 +1269,13 @@ html.tiny_algorithm-noscroll body {
     stroke-dasharray: 6 3;
 }
 
+/* A block the teacher locked in the starting template */
+.tiny_algorithm-locked > rect,
+.tiny_algorithm-locked > polygon {
+    stroke: #4b5563;
+    stroke-width: 2.5;
+}
+
 /* A block of a Parsons problem that Check order found out of place */
 .tiny_algorithm-misplaced > rect,
 .tiny_algorithm-misplaced > polygon {

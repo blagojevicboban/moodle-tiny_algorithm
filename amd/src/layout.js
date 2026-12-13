@@ -233,7 +233,7 @@ const tagBranch = (out, from, to, key) => out.slice(from, to).forEach((it) => {
 
 const shape = (out, b, cx, y, s, ctx = {}) => out.push({
     t: 'shape', shape: shapeOf(b), x: cx - s.w / 2, y, w: s.w, h: s.h, text: labelOf(b), lines: linesOf(b), id: b.id, type: b.type,
-    faded: Boolean(ctx.faded), gap: Array.isArray(b.gaps) && b.gaps.length > 0,
+    faded: Boolean(ctx.faded), gap: Array.isArray(b.gaps) && b.gaps.length > 0, locked: b.locked === true,
     note: typeof b.note === 'string' ? b.note.trim() : '',
 });
 

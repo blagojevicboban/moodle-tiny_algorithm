@@ -281,6 +281,10 @@ export const STR = {
             'Select a block with a blank (___) and type what is missing.',
         gapshint: 'Only the blanks (___) of the marked blocks can be typed; the blocks cannot be added, moved or deleted.',
         gapsfield: 'Type the missing part.',
+        lock: 'Lock',
+        unlock: 'Unlock',
+        lockedhint: 'This block is given by the teacher (padlock) and cannot be changed, moved or deleted. ' +
+            'You can add blocks before, after and inside it.',
         checkorder: 'Check order',
         orderresult: 'Blocks in their place: {placed} of {total}. The marked blocks are not where they belong.',
         orderdone: 'Every block is in its place.',
