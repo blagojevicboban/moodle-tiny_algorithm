@@ -52,7 +52,6 @@ import {openCompare} from './compare';
 import {importPython} from './codeimport';
 import {detectCodeLang, importCFamily} from './codeimport_c';
 import {importPseudocode, looksLikePseudo} from './codeimport_pseudo';
-import {importPseudocode, looksLikePseudo} from './codeimport_pseudo';
 import {importFprg, exportFprg} from './flowgorithm';
 import {errorText, t as tr} from './strings';
 import {Zoom} from './zoom';

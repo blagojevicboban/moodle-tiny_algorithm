@@ -31,14 +31,16 @@ const TYPES = {integer: '0', int: '0', real: '0.0', float: '0.0', double: '0.0',
     bool: 'False', cio: '0', realan: '0.0', tekst: '""', logicki: 'False'};
 
 const KEY = {
-    close: /^(end\s*(if|while|for|function|procedure|sub|repeat|do)|endif|endwhile|endfor|endfunction|endprocedure|next(\s+\w+)?|kraj\s*(ako|dok|za|funkcije|procedure)|krajako|krajdok|krajza|end)$/i,
+    close: new RegExp('^(end\\s*(if|while|for|function|procedure|sub|repeat|do)|endif|endwhile|endfor|endfunction|' +
+        'endprocedure|next(\\s+\\w+)?|kraj\\s*(ako|dok|za|funkcije|procedure)|krajako|krajdok|krajza|end)$', 'i'),
     elseif: /^(else\s*if|elseif|elif|inace\s+ako|inače\s+ako)\s+(.+?)\s*(then|onda)?\s*:?$/i,
     otherwise: /^(else|inace|inače)\s*:?$/i,
     ifLine: /^(if|ako)\s+(.+?)\s*(then|onda)?\s*:?$/i,
     whileLine: /^(while|dok)\s+(.+?)\s*(do|radi)?\s*:?$/i,
     repeat: /^(repeat|ponavljaj|do)$/i,
     until: /^(until|sve\s+dok\s+ne|dok\s+ne)\s+(.+)$/i,
-    forLine: /^(for|za)\s+(?:each\s+)?(\w+)\s*(?:=|:=|<-|←|from|od)\s*(.+?)\s+(to|do|downto|dole\s+do)\s+(.+?)(?:\s+(?:step|korak)\s+(.+?))?\s*(?:do|radi)?\s*:?$/i,
+    forLine: new RegExp('^(for|za)\\s+(?:each\\s+)?(\\w+)\\s*(?:=|:=|<-|←|from|od)\\s*(.+?)\\s+(to|do|downto|dole\\s+do)\\s+' +
+        '(.+?)(?:\\s+(?:step|korak)\\s+(.+?))?\\s*(?:do|radi)?\\s*:?$', 'i'),
     funcLine: /^(function|procedure|funkcija|procedura)\s+(\w+)\s*\((.*)\)\s*(?::\s*\w+|returns\s+\w+|vraca\s+\w+)?\s*:?$/i,
     ret: /^(return|vrati|rezultat)\b\s*(.*)$/i,
     jump: /^(break|continue|prekini|nastavi)$/i,
@@ -104,7 +106,7 @@ export const expr = (text, condition = false) => String(text).split(/("[^"]*"|'[
  * The argument of a print as one Python call. Values joined with & become one f-string (so no spaces are added);
  * values separated by commas are printed with a space between them.
  *
- * @param {string} text what follows the keyword
+ * @param {string} raw what follows the keyword
  * @returns {string}
  */
 const printCall = (raw) => {
@@ -236,8 +238,12 @@ export const pseudoToPython = (code) => {
  * @param {string} src
  * @returns {boolean}
  */
-export const looksLikePseudo = (src) => /^\s*(end\s*(if|while|for|function)|endif|endwhile|endfor|next\b|kraj\s*(ako|dok|za)|repeat\b|until\b)/im
-    .test(String(src)) || /<-|:=|←/.test(String(src)) || /\b(then|onda)\s*$/im.test(String(src));
+export const looksLikePseudo = (src) => {
+    const text = String(src);
+    const ends = new RegExp('^\\s*(end\\s*(if|while|for|function)|endif|endwhile|endfor|next\\b|' +
+        'kraj\\s*(ako|dok|za)|repeat\\b|until\\b)', 'im');
+    return ends.test(text) || /<-|:=|←/.test(text) || /\b(then|onda)\s*$/im.test(text);
+};
 
 /**
  * A flowchart made from pseudocode.
