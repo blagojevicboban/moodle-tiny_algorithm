@@ -1269,6 +1269,64 @@ html.tiny_algorithm-noscroll body {
     stroke-dasharray: 6 3;
 }
 
+/* An array drawn as a stack, a queue or a tree */
+.tiny_algorithm-array-shape {
+    max-width: 9rem;
+    font-size: .75rem;
+}
+
+.tiny_algorithm-array-idle {
+    opacity: .3;
+}
+
+.tiny_algorithm-shape-stack .tiny_algorithm-array-row {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    overflow: visible;
+    border-bottom: 3px solid #475569;
+    width: fit-content;
+    min-width: 7rem;
+}
+
+.tiny_algorithm-shape-stack .tiny_algorithm-array-cell {
+    flex: none;
+    width: 6rem;
+    max-width: none;
+    flex-direction: row;
+    align-items: center;
+    gap: .4rem;
+}
+
+.tiny_algorithm-shape-stack .tiny_algorithm-array-value {
+    flex: 1 1 auto;
+}
+
+.tiny_algorithm-shape-stack .tiny_algorithm-array-index {
+    order: -1;
+    width: 1.2rem;
+}
+
+.tiny_algorithm-shape-stack .tiny_algorithm-array-pointer {
+    min-width: 3rem;
+}
+
+.tiny_algorithm-shape-queue .tiny_algorithm-array-row {
+    border: 2px solid #475569;
+    border-radius: .5rem;
+    padding: .3rem;
+    align-items: flex-start;
+}
+
+.tiny_algorithm-shape-tree .tiny_algorithm-array-row {
+    display: none;
+}
+
+.tiny_algorithm-array-treesvg {
+    width: 100%;
+    max-width: 22rem;
+    height: auto;
+}
+
 /* A block the teacher locked in the starting template */
 .tiny_algorithm-locked > rect,
 .tiny_algorithm-locked > polygon {

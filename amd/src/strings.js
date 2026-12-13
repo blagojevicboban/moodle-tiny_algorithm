@@ -281,6 +281,11 @@ export const STR = {
             'Select a block with a blank (___) and type what is missing.',
         gapshint: 'Only the blanks (___) of the marked blocks can be typed; the blocks cannot be added, moved or deleted.',
         gapsfield: 'Type the missing part.',
+        arrayshape: 'Draw as',
+        shapebars: 'Bars',
+        shapestack: 'Stack',
+        shapequeue: 'Queue',
+        shapetree: 'Tree (heap)',
         lock: 'Lock',
         unlock: 'Unlock',
         lockedhint: 'This block is given by the teacher (padlock) and cannot be changed, moved or deleted. ' +

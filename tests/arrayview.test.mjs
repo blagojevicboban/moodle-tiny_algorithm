@@ -214,3 +214,48 @@ test('in the steps of bubble sort swapIn finds every swap the interpreter counts
     assert.ok(counted > 0);
     assert.equal(found, counted);
 });
+
+test('an array is drawn first as a stack, a queue or a tree by its name', async() => {
+    const {guessShape} = await import('../amd/src/arrayview.js');
+    assert.equal(guessShape('stack'), 'stack');
+    assert.equal(guessShape('myStk'), 'stack');
+    assert.equal(guessShape('queue'), 'queue');
+    assert.equal(guessShape('heap'), 'tree');
+    assert.equal(guessShape('a'), 'bars');
+});
+
+test('the part of a stack or a queue that holds elements comes from its index variables', async() => {
+    const {activeRegion} = await import('../amd/src/arrayview.js');
+    const ints = (o) => new Map(Object.entries(o).map(([k, value]) => [k, {value}]));
+    assert.deepEqual(activeRegion('stack', ints({top: 2}), 8), {from: 0, to: 2});
+    assert.deepEqual(activeRegion('stack', ints({top: -1}), 8), {from: 0, to: -1});
+    assert.deepEqual(activeRegion('stack', ints({sp: 3}), 8), {from: 0, to: 2});
+    assert.deepEqual(activeRegion('queue', ints({front: 1, rear: 4}), 8), {from: 1, to: 4});
+    assert.deepEqual(activeRegion('queue', ints({head: 2, tail: 5}), 8), {from: 2, to: 4});
+    assert.equal(activeRegion('queue', ints({front: 1}), 8), null);
+    assert.equal(activeRegion('bars', ints({top: 1}), 8), null);
+    assert.deepEqual(activeRegion('stack', ints({top: 20}), 8), {from: 0, to: 7});
+});
+
+test('the nodes of a heap in an array are laid out level by level with their parents', async() => {
+    const {treeLayout, MAX_TREE} = await import('../amd/src/arrayview.js');
+    const nodes = treeLayout(7);
+    assert.deepEqual(nodes.map((n) => n.y), [0, 1, 1, 2, 2, 2, 2]);
+    assert.deepEqual(nodes.map((n) => n.parent), [null, 0, 0, 1, 1, 2, 2]);
+    assert.equal(nodes[0].x, 0.5);
+    assert.deepEqual([nodes[1].x, nodes[2].x], [0.25, 0.75]);
+    assert.equal(treeLayout(100).length, MAX_TREE);
+});
+
+test('the stack, queue and heap examples run and leave the structures in the expected state', () => {
+    const run = (id) => {
+        const tpl = TEMPLATES.find((x) => x.id === id);
+        assert.ok(tpl, id);
+        return runSync(tpl.build(), [], {seed: 1});
+    };
+    assert.equal(run('stack_array').trim(), '25 16 9 4 1');
+    assert.equal(run('queue_array').trim(), '10 20 30 40 50');
+    const heap = run('heap_array').trim().split(' ').map(Number);
+    assert.equal(heap.length, 7);
+    heap.forEach((x, i) => i > 0 && assert.ok(heap[Math.floor((i - 1) / 2)] >= x));
+});

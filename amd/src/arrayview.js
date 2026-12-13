@@ -195,6 +195,78 @@ export const swapIn = (history, after) => {
     return null;
 };
 
+/** The ways a one-dimensional array can be drawn: bars or boxes, a stack, a queue, a binary tree (a heap in an array). */
+export const SHAPES = ['bars', 'stack', 'queue', 'tree'];
+
+/** Most elements drawn as nodes of a tree (five levels). */
+export const MAX_TREE = 31;
+
+/**
+ * The way an array is drawn first, from its name: stack, queue or heap / tree words in it.
+ *
+ * @param {string} name name of the array
+ * @returns {string} one of SHAPES
+ */
+export const guessShape = (name) => {
+    const n = String(name).toLowerCase();
+    if (/stack|stk/.test(n)) {
+        return 'stack';
+    }
+    if (/queue|que\b|ring|fifo/.test(n)) {
+        return 'queue';
+    }
+    return /heap|tree|bst/.test(n) ? 'tree' : 'bars';
+};
+
+/**
+ * The part of a stack or a queue that holds elements, from the index variables of the step: top (or tos) is the index of
+ * the top element; sp, size and count are the number of elements; front (or head) and rear (the last element) or tail
+ * (the place after the last element) bound a queue.
+ *
+ * @param {string} shape one of SHAPES
+ * @param {Map<string, {value: number}>} ints integer variables of the step by lower-case name
+ * @param {number} length elements of the array
+ * @returns {?{from: number, to: number}} to < from when it is empty, null when the variables are not there
+ */
+export const activeRegion = (shape, ints, length) => {
+    const get = (...names) => names.map((n) => ints.get(n)).find(Boolean);
+    const clip = (from, to) => ({from: Math.max(0, from), to: Math.min(length - 1, to)});
+    if (shape === 'stack') {
+        const top = get('top', 'tos');
+        if (top) {
+            return clip(0, top.value);
+        }
+        const count = get('sp', 'size', 'count', 'len');
+        return count ? clip(0, count.value - 1) : null;
+    }
+    if (shape === 'queue') {
+        const front = get('front', 'head', 'first');
+        const rear = get('rear', 'back', 'last');
+        const tail = get('tail');
+        if (front && rear) {
+            return clip(front.value, rear.value);
+        }
+        return front && tail ? clip(front.value, tail.value - 1) : null;
+    }
+    return null;
+};
+
+/**
+ * Where the nodes of a binary tree stored in an array are drawn: node i has the children 2i + 1 and 2i + 2.
+ *
+ * @param {number} count number of nodes
+ * @returns {Array<{i: number, x: number, y: number, parent: ?number}>} x between 0 and 1 across the level, y the level
+ */
+export const treeLayout = (count) => {
+    const nodes = [];
+    for (let i = 0; i < Math.min(count, MAX_TREE); i++) {
+        const level = Math.floor(Math.log2(i + 1));
+        const place = i + 1 - 2 ** level;
+        nodes.push({i, x: (place + 0.5) / 2 ** level, y: level, parent: i === 0 ? null : Math.floor((i - 1) / 2)});
+    }
+    return nodes;
+};
+
 /**
  * Whether the reader asked for less motion.
  *
@@ -322,7 +394,8 @@ export class ArrayView {
             const names = [...new Set([...(this.indexes.get(name) || []), ...ranges.flatMap((r) => [r.low, r.high])])];
             const pointers = names.map((n) => ints.get(n)).filter(Boolean);
             const range = ranges.map((r) => ({...r, ...rangeAt(r, ints, a.value.length)})).find((r) => r.from !== undefined);
-            this.fill(box, a, access, pointers, range || null);
+            box.last = [a, access, pointers, range || null, ints];
+            this.fill(box, ...box.last);
             if (box.row && !box.table) {
                 const pair = swapped ? swapIn(box.history, a.value) : null;
                 box.history = [...box.history, a.value.slice()].slice(-HISTORY);
@@ -347,6 +420,25 @@ export class ArrayView {
         box.title = el('div', 'tiny_algorithm-array-title');
         box.note = el('div', 'tiny_algorithm-array-note');
         box.root.append(box.title);
+        box.shape = guessShape(a.name);
+        if (a.dims === 1 && a.value.length && !a.value.every(isRecord)) {
+            // How the elements are drawn: bars or boxes, a stack, a queue or a tree.
+            box.pick = el('select', 'tiny_algorithm-array-shape');
+            box.pick.setAttribute('aria-label', t('arrayshape', null, this.lang));
+            SHAPES.forEach((s) => {
+                const opt = el('option', '', t(`shape${s}`, null, this.lang));
+                opt.value = s;
+                box.pick.append(opt);
+            });
+            box.pick.value = box.shape;
+            box.pick.addEventListener('change', () => {
+                box.shape = box.pick.value;
+                if (box.last) {
+                    this.fill(box, ...box.last);
+                }
+            });
+            box.root.append(box.pick);
+        }
         if (a.dims === 1 && a.value.length && a.value.every(isRecord)) {
             // An array of records: a table, a row for each element and a column for each field.
             box.table = el('table', 'tiny_algorithm-array-table');
@@ -436,6 +528,65 @@ export class ArrayView {
     }
 
     /**
+     * The elements as a binary tree (an array that holds a heap): a node for each element, a line to its parent.
+     *
+     * @param {Object} box
+     * @param {Object} a array of the step
+     * @param {Array} access elements of this array the last block read or wrote
+     * @param {boolean} on draw it (else the drawing is removed)
+     */
+    drawTree(box, a, access, on) {
+        if (!on) {
+            if (box.tree) {
+                box.tree.remove();
+                box.tree = null;
+            }
+            return;
+        }
+        const SVG = 'http://www.w3.org/2000/svg';
+        const nodes = treeLayout(a.value.length);
+        const levels = nodes.length ? nodes[nodes.length - 1].y + 1 : 1;
+        const W = 300;
+        const H = 36;
+        const svg = document.createElementNS(SVG, 'svg');
+        svg.setAttribute('viewBox', `0 0 ${W} ${levels * H + 8}`);
+        svg.setAttribute('class', 'tiny_algorithm-array-treesvg');
+        svg.setAttribute('aria-hidden', 'true');
+        const at = (n) => [n.x * W, n.y * H + 18];
+        nodes.filter((n) => n.parent !== null).forEach((n) => {
+            const [x1, y1] = at(nodes[n.parent]);
+            const [x2, y2] = at(n);
+            const line = document.createElementNS(SVG, 'line');
+            Object.entries({x1, y1, x2, y2, stroke: '#94a3b8'}).forEach(([k, v]) => line.setAttribute(k, v));
+            svg.append(line);
+        });
+        nodes.forEach((n) => {
+            const [cx, cy] = at(n);
+            const hit = access.filter((x) => x.i === n.i);
+            const written = hit.some((x) => x.kind === 'w');
+            const circle = document.createElementNS(SVG, 'circle');
+            circle.setAttribute('cx', cx);
+            circle.setAttribute('cy', cy);
+            circle.setAttribute('r', 13);
+            circle.setAttribute('stroke', '#475569');
+            circle.setAttribute('fill', written ? '#4ade80' : (hit.length ? '#fbbf24' : '#fff'));
+            const text = document.createElementNS(SVG, 'text');
+            text.setAttribute('x', cx);
+            text.setAttribute('y', cy + 4);
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('font-size', '11');
+            text.textContent = show(a.value[n.i]);
+            svg.append(circle, text);
+        });
+        if (box.tree) {
+            box.tree.replaceWith(svg);
+        } else {
+            box.row.after(svg);
+        }
+        box.tree = svg;
+    }
+
+    /**
      * Show the values of a step, the elements read and written, and the index variables.
      *
      * @param {Object} box
@@ -443,8 +594,9 @@ export class ArrayView {
      * @param {Array} access elements of this array the last block read or wrote
      * @param {Array} pointers integer variables used as its index
      * @param {?Object} [range] the part marked by "@range" ({low, high, from, to}), for a one-dimensional array
+     * @param {Map<string, {value: number}>} [ints] integer variables of the step (for the part of a stack or queue)
      */
-    fill(box, a, access, pointers, range = null) {
+    fill(box, a, access, pointers, range = null, ints = new Map()) {
         const mark = (cell, hit) => {
             cell.classList.toggle('tiny_algorithm-array-read', hit === 'r');
             cell.classList.toggle('tiny_algorithm-array-written', hit === 'w');
@@ -495,7 +647,10 @@ export class ArrayView {
             return;
         }
         const numbers = a.value.every((x) => typeof x === 'number' && Number.isFinite(x));
-        box.root.classList.toggle('tiny_algorithm-array-bars', numbers);
+        const shape = box.shape || 'bars';
+        SHAPES.forEach((s) => box.root.classList.toggle(`tiny_algorithm-shape-${s}`, s === shape));
+        box.root.classList.toggle('tiny_algorithm-array-bars', numbers && shape === 'bars');
+        const region = activeRegion(shape, ints, a.value.length);
         const lo = numbers ? Math.min(0, ...a.value) : 0;
         const hi = numbers ? Math.max(0, ...a.value) : 0;
         const span = hi - lo || 1;
@@ -510,6 +665,7 @@ export class ArrayView {
                 cell.classList.toggle('tiny_algorithm-array-negative', x < 0);
             }
             mark(cell, hitAt(i));
+            cell.classList.toggle('tiny_algorithm-array-idle', Boolean(region) && (i < region.from || i > region.to));
             const here = pointers.filter((p) => p.value === i).map((p) => p.name);
             cell.pointer.textContent = here.length ? `↑${here.join(',')}` : '';
             cell.classList.toggle('tiny_algorithm-array-pointed', here.length > 0);
@@ -518,6 +674,7 @@ export class ArrayView {
             cell.classList.toggle('tiny_algorithm-array-rangestart', inside && i === range.from);
             cell.classList.toggle('tiny_algorithm-array-rangeend', inside && i === range.to);
         });
+        this.drawTree(box, a, access, shape === 'tree');
         const values = t('arrayvalues', {name: a.name, values: a.value.map(show).join(', ')}, this.lang);
         box.text.textContent = range ? `${values}. ${t('arrayrange', {low: range.low, high: range.high,
             from: String(range.from), to: String(range.to)}, this.lang)}` : values;

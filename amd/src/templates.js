@@ -273,6 +273,99 @@ export const TEMPLATES = [
         }
     },
     {
+        id: 'stack_array',
+        category: 'arrays',
+        title: 'Stack in an array',
+        desc: 'Push the squares 1 to 5 on a stack kept in an array, then pop them; the Arrays panel draws the stack with its top.',
+        fallbackTitle: 'Stack in an array',
+        fallbackDesc: 'Push the squares 1 to 5 on a stack kept in an array, then pop them.',
+        build: () => {
+            const prog = createProgram('Stack');
+            prog.functions[0].body = [
+                createBlock('comment', {text: 'A stack in an array: top is the index of the last element, -1 when it is empty'}),
+                createBlock('declare', {name: 'stack', varType: 'Integer', size: '8'}),
+                createBlock('declare', {name: 'top, i', varType: 'Integer'}),
+                createBlock('assign', {target: 'top', expr: '-1'}),
+                createBlock('for', {variable: 'i', start: '1', end: '5', step: '1', body: [
+                    createBlock('comment', {text: 'Push'}),
+                    createBlock('assign', {target: 'top', expr: 'top + 1'}),
+                    createBlock('assign', {target: 'stack[top]', expr: 'i * i'}),
+                ]}),
+                createBlock('while', {cond: 'top >= 0', body: [
+                    createBlock('comment', {text: 'Pop'}),
+                    createBlock('output', {expr: 'stack[top] & " "', newline: false}),
+                    createBlock('assign', {target: 'top', expr: 'top - 1'}),
+                ]}),
+            ];
+            return prog;
+        }
+    },
+    {
+        id: 'queue_array',
+        category: 'arrays',
+        title: 'Queue in an array',
+        desc: 'Add 10, 20 ... 50 to a queue kept in an array, then take them out in the same order; the Arrays panel draws ' +
+            'the queue with its front and rear.',
+        fallbackTitle: 'Queue in an array',
+        fallbackDesc: 'Add 10, 20 ... 50 to a queue kept in an array, then take them out in the same order.',
+        build: () => {
+            const prog = createProgram('Queue');
+            prog.functions[0].body = [
+                createBlock('comment', {text: 'A queue in an array: elements are between front and rear'}),
+                createBlock('declare', {name: 'queue', varType: 'Integer', size: '8'}),
+                createBlock('declare', {name: 'front, rear, i', varType: 'Integer'}),
+                createBlock('assign', {target: 'front', expr: '0'}),
+                createBlock('assign', {target: 'rear', expr: '-1'}),
+                createBlock('for', {variable: 'i', start: '1', end: '5', step: '1', body: [
+                    createBlock('comment', {text: 'Enqueue'}),
+                    createBlock('assign', {target: 'rear', expr: 'rear + 1'}),
+                    createBlock('assign', {target: 'queue[rear]', expr: 'i * 10'}),
+                ]}),
+                createBlock('while', {cond: 'front <= rear', body: [
+                    createBlock('comment', {text: 'Dequeue'}),
+                    createBlock('output', {expr: 'queue[front] & " "', newline: false}),
+                    createBlock('assign', {target: 'front', expr: 'front + 1'}),
+                ]}),
+            ];
+            return prog;
+        }
+    },
+    {
+        id: 'heap_array',
+        category: 'arrays',
+        title: 'Heap in an array',
+        desc: 'Insert 7 random numbers into a max-heap kept in an array; each new number moves up while it is bigger than its ' +
+            'parent. The Arrays panel can draw the array as a tree.',
+        fallbackTitle: 'Heap in an array',
+        fallbackDesc: 'Insert 7 random numbers into a max-heap kept in an array.',
+        build: () => {
+            const prog = createProgram('Heap');
+            prog.functions[0].body = [
+                createBlock('comment', {text: 'A max-heap in an array: the parent of element i is element (i - 1) div 2'}),
+                createBlock('declare', {name: 'heap', varType: 'Integer', size: '7'}),
+                createBlock('declare', {name: 'n, k, i, p, temp', varType: 'Integer'}),
+                createBlock('assign', {target: 'n', expr: '0'}),
+                createBlock('for', {variable: 'k', start: '1', end: '7', step: '1', body: [
+                    createBlock('assign', {target: 'heap[n]', expr: 'Random(100)'}),
+                    createBlock('assign', {target: 'i', expr: 'n'}),
+                    createBlock('assign', {target: 'n', expr: 'n + 1'}),
+                    createBlock('assign', {target: 'p', expr: 'Floor((i - 1) / 2)'}),
+                    createBlock('while', {cond: 'i > 0 and heap[i] > heap[p]', body: [
+                        createBlock('assign', {target: 'temp', expr: 'heap[i]'}),
+                        createBlock('assign', {target: 'heap[i]', expr: 'heap[p]'}),
+                        createBlock('assign', {target: 'heap[p]', expr: 'temp'}),
+                        createBlock('assign', {target: 'i', expr: 'p'}),
+                        createBlock('assign', {target: 'p', expr: 'Floor((i - 1) / 2)'}),
+                    ]}),
+                ]}),
+                createBlock('for', {variable: 'i', start: '0', end: 'n - 1', step: '1', body: [
+                    createBlock('output', {expr: 'heap[i] & " "', newline: false}),
+                ]}),
+            ];
+            return prog;
+        }
+    },
+    {
         id: 'bubble_sort',
         category: 'arrays',
         title: 'Bubble Sort',

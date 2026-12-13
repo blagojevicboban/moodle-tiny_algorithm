@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.39.0 – 2026-12-14 (stable)
+
+- **Stacks, queues and heaps in the Arrays panel:** an array can be drawn as a stack, a queue or a binary tree (a heap kept in an array), chosen in a list on its card; an array named stack, queue or heap starts in that drawing. A stack and a queue fade the places that hold no element, from the variables top, tos, sp, size, count, front, head, rear and tail; the other index variables still point at their element, and the elements read and written keep their colours. The tree shows up to 31 elements.
+- **Three examples:** Stack in an array, Queue in an array and Heap in an array (Arrays category of the templates).
+- Locked blocks: the 12 other languages are translated.
+
 ## 2.38.0 – 2026-12-13 (stable)
 
 - **Locked blocks:** a block of a starting template can be locked (padlock). In the editor a locked block cannot be changed, moved, cut or deleted (and neither can a block with a locked block inside it); blocks can still be added before, after and inside it. The teacher's template editor (option lockTools) has Lock / Unlock in the panel of a block and shows nothing as protected. Used by qtype_algorithm 2.31.0.
