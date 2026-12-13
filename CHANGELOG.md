@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.43.0 – 2026-12-14 (stable)
+
+- **Accessibility:** when stepping, a screen reader hears the variables the step changed (at most three, for example "Changed: i = 3, s = 6.") after the step and the block. A locked block says "locked" in its name for a screen reader.
+
 ## 2.42.0 – 2026-12-14 (stable)
 
 - **Print / save as PDF:** a new item in the File menu prints the diagram with its code beside it on one page, in the language chosen in the Code panel. The browser's print dialog prints it or saves it as a PDF.

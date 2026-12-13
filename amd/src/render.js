@@ -109,8 +109,9 @@ const shapeSvg = (it, editable = false) => {
         ? `<text x="${x + w / 2}" ${attrsText}>` + lines.map((ln, i) =>
             `<tspan x="${x + w / 2}" y="${y + h / 2 + (i - (lines.length - 1) / 2) * 16}">${esc(ln)}</tspan>`).join(' ') + '</text>'
         : `<text x="${x + w / 2}" y="${y + h / 2}" ${attrsText}>${esc(it.text)}</text>`;
+    const nameLabel = `${tr(`b.${it.type}`)}: ${it.text}${it.locked ? ` (${tr('lockedlabel')})` : ''}`;
     const focus = editable && !['start', 'end'].includes(it.type) ?
-        ` tabindex="-1" role="button" aria-label="${esc(`${tr(`b.${it.type}`)}: ${it.text}`)}"` : '';
+        ` tabindex="-1" role="button" aria-label="${esc(nameLabel)}"` : '';
     const {cls, marks} = decorations(it);
     // The comment: a tooltip in the editor and the viewer; a title in a saved picture.
     const note = it.note ? ` data-note="${esc(it.note)}"` : '';

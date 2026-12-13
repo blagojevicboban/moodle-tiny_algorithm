@@ -130,3 +130,16 @@ test('warning before a run: a variable declared twice (also a parameter declared
         'In F these variables are declared more than once: N. A second Declare makes a new variable, and the old value ' +
             'is lost.']);
 });
+
+test('a step announces the variables it changed, at most three', async() => {
+    const {changedVars, MAX_CHANGED} = await import('../amd/src/session.js');
+    const a = [{name: 'i', value: 1}, {name: 's', value: 0}, {name: 'a', value: [1, 2]}];
+    assert.deepEqual(changedVars(null, a), []);
+    assert.deepEqual(changedVars(a, a), []);
+    assert.deepEqual(changedVars(a, [{name: 'i', value: 2}, {name: 's', value: 0}, {name: 'a', value: [1, 5]}]),
+        ['i = 2', 'a = [1, 5]']);
+    const many = [1, 2, 3, 4, 5].map((n) => ({name: `v${n}`, value: n}));
+    assert.equal(changedVars(many, many.map((v) => ({...v, value: v.value + 1}))).length, MAX_CHANGED);
+    // A variable that is new (a call began) is not a change.
+    assert.deepEqual(changedVars([{name: 'i', value: 1}], [{name: 'i', value: 1}, {name: 'n', value: 3}]), []);
+});

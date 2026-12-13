@@ -177,6 +177,33 @@ const askValue = async(ui, run, ev) => {
 /** Most characters of the output a screen reader hears at the end of a run (the end of the output). */
 export const OUTPUT_ANNOUNCED = 300;
 
+/** Most changed variables a screen reader hears after a step. */
+export const MAX_CHANGED = 3;
+
+/**
+ * A value as a screen reader says it: numbers and text as they are, an array as its elements.
+ *
+ * @param {*} v value of a variable
+ * @returns {string}
+ */
+const said = (v) => (Array.isArray(v) ? `[${v.slice(0, 8).map(said).join(', ')}${v.length > 8 ? ', …' : ''}]` : String(v));
+
+/**
+ * The variables whose value is not what it was at the last step, as "name = value" (at most MAX_CHANGED).
+ *
+ * @param {?Array<{name: string, value: *}>} before variables of the last step, null at the first step
+ * @param {Array<{name: string, value: *}>} after variables of this step
+ * @returns {string[]}
+ */
+export const changedVars = (before, after) => {
+    if (!before) {
+        return [];
+    }
+    const was = new Map(before.map((v) => [v.name, said(v.value)]));
+    return (after || []).filter((v) => was.has(v.name) && was.get(v.name) !== said(v.value))
+        .slice(0, MAX_CHANGED).map((v) => `${v.name} = ${said(v.value)}`);
+};
+
 /**
  * What a screen reader hears at the end of a run: Finished, and the output (its end when it is long).
  *
@@ -202,6 +229,8 @@ export const runSession = async(ui, run) => {
     const replay = run.replay || [];
     // Steps before until are only repeated.
     const fast = () => Boolean(run.until) && state.steps < run.until;
+    // The variables of the last step, to tell a screen reader what a step changed.
+    let lastVars = null;
     const onStep = (ev) => {
         state.steps++;
         run.steps = state.steps;
@@ -237,7 +266,12 @@ export const runSession = async(ui, run) => {
         }
         ui.status(run.stepMode ? 'paused' : 'running', state.steps);
         if (run.stepMode) {
-            ui.announce(t('stepannounce', {step: state.steps, block: label}));
+            const changed = changedVars(lastVars, ev.vars);
+            ui.announce(`${t('stepannounce', {step: state.steps, block: label})}${changed.length ?
+                ` ${t('stepchanged', {vars: changed.join(', ')})}` : ''}`);
+            lastVars = ev.vars;
+        } else {
+            lastVars = null;
         }
         return waitNext(run, ui.delay());
     };

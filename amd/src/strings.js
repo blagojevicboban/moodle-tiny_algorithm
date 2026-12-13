@@ -180,6 +180,8 @@ export const STR = {
         resume: 'Continue', breakpoint: 'Set a breakpoint', breakpointoff: 'Remove the breakpoint',
         breakpointset: 'Breakpoint set', breakpointremoved: 'Breakpoint removed',
         breakpointhit: 'Stopped at a breakpoint: {block}', stepannounce: 'Step {step}: {block}',
+        stepchanged: 'Changed: {vars}.',
+        lockedlabel: 'locked',
         statusrunning: 'Running · step {step}', statuspaused: 'Paused · step {step}', statusdone: 'Finished · {step} steps',
         stepback: '◀ Back', stepbackhint: 'Step back (F8): repeats the run up to the step before',
         timeline: 'Timeline of the run', timelinestep: 'Step {step} of {total}',
