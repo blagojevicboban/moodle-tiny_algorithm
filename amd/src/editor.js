@@ -1071,8 +1071,8 @@ export class AlgorithmEditor {
             this.deleteSelected();
         }]);
         if (keep) {
-            // A locked block cannot be cut, moved or deleted.
-            actions.splice(0, actions.length, ...actions.filter(([key]) => !['cut', 'moveto', 'delete'].includes(key)));
+            // A locked block cannot be cut, moved, deleted or given a comment.
+            actions.splice(0, actions.length, ...actions.filter(([key]) => !['cut', 'moveto', 'delete', 'addnote'].includes(key)));
         }
         const at = keyboard && target() ? target().getBoundingClientRect() : null;
         const x = at ? at.right : e.clientX;
