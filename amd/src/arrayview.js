@@ -569,7 +569,7 @@ export class ArrayView {
             circle.setAttribute('cy', cy);
             circle.setAttribute('r', 13);
             circle.setAttribute('stroke', '#475569');
-            circle.setAttribute('fill', written ? '#4ade80' : (hit.length ? '#fbbf24' : '#fff'));
+            circle.setAttribute('fill', {w: '#4ade80', r: '#fbbf24'}[written ? 'w' : (hit.length && 'r')] || '#fff');
             const text = document.createElementNS(SVG, 'text');
             text.setAttribute('x', cx);
             text.setAttribute('y', cy + 4);

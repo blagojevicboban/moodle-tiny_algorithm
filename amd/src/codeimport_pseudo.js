@@ -27,8 +27,8 @@
 import {importPython} from './codeimport';
 
 /** The type words of a declaration and the first value a variable of that type gets. */
-const TYPES = {integer: '0', int: '0', real: '0.0', float: '0.0', double: '0.0', string: '""', text: '""', boolean: 'False',
-    bool: 'False', cio: '0', realan: '0.0', tekst: '""', logicki: 'False'};
+const TYPES = {'integer': '0', 'int': '0', 'real': '0.0', 'float': '0.0', 'double': '0.0', 'string': '""', 'text': '""',
+    'boolean': 'False', 'bool': 'False', 'cio': '0', 'realan': '0.0', 'tekst': '""', 'logicki': 'False'};
 
 const KEY = {
     close: new RegExp('^(end\\s*(if|while|for|function|procedure|sub|repeat|do)|endif|endwhile|endfor|endfunction|' +
@@ -110,7 +110,7 @@ export const expr = (text, condition = false) => String(text).split(/("[^"]*"|'[
  * @returns {string}
  */
 const printCall = (raw) => {
-    // print(a, b) and print a, b are the same; print (a) + 1 keeps its parentheses.
+    // A print(a, b) and a print a, b are the same; print (a) + 1 keeps its parentheses.
     const open = /^\((.*)\)$/.exec(raw.trim());
     const text = open && splitTop(open[1]).length && !/\)\s*[^,)]/.test(open[1]) && !/^[^(]*\)/.test(open[1]) ? open[1] : raw;
     const args = splitTop(text);
@@ -129,6 +129,126 @@ const printCall = (raw) => {
 };
 
 /**
+ * The range() of a For line: the end is one past the last value, or one before it when counting down.
+ *
+ * @param {string[]} m match of KEY.forLine
+ * @returns {string}
+ */
+const forRange = (m) => {
+    const [, , , from, dir, to, step] = m;
+    const down = /downto|dole/i.test(dir) || Boolean(step && /^\s*-/.test(step));
+    let end = `${expr(to)} ${down ? '-' : '+'} 1`;
+    if (/^-?\d+$/.test(to.trim())) {
+        end = String(Number(to) + (down ? -1 : 1));
+    }
+    let by = '';
+    if (step) {
+        by = `, ${expr(step)}`;
+    } else if (down) {
+        by = ', -1';
+    }
+    return `range(${expr(from)}, ${end}${by})`;
+};
+
+/**
+ * The Python that reads a variable: a real number or a text when it was declared so, else a whole number.
+ *
+ * @param {string} name variable (may have an index)
+ * @param {Map<string, string>} types first values of the declared variables
+ * @returns {string}
+ */
+const readCall = (name, types) => {
+    const kind = types.get(name.replace(/\[.*$/, '').toLowerCase()) || '0';
+    const call = {'0.0': 'float(input())', '""': 'input()'}[kind] || 'int(input())';
+    return `${name} = ${call}`;
+};
+
+/**
+ * The lines of a declaration: an array or a real number gets a first value, the other types are found from the values given.
+ *
+ * @param {string[]} m match of KEY.declare
+ * @param {Map<string, string>} types first values of the declared variables (filled in)
+ * @returns {string[]}
+ */
+const declareLines = (m, types) => {
+    const initial = TYPES[m[1].toLowerCase()];
+    const lines = [];
+    splitTop(m[2]).forEach((v) => {
+        const arr = /^(\w+)\s*\[\s*([^\]]+?)\s*\]$/.exec(v);
+        const name = arr ? arr[1] : v.trim();
+        types.set(name.toLowerCase(), initial);
+        if (arr) {
+            lines.push(`${name} = [${initial}] * ${expr(arr[2])}`);
+        } else if (initial === '0.0') {
+            lines.push(`${name} = ${initial}`);
+        }
+    });
+    return lines;
+};
+
+/**
+ * The handlers of the kinds of lines, tried in order: test(line, state) gives the match (or true), run(match, state)
+ * writes the Python. state is {stack, types, emit}.
+ */
+const HANDLERS = [
+    {test: (l, st) => KEY.skip.test(l) && !st.stack.length, run: () => null},
+    {test: (l) => KEY.close.test(l), run: (m, st) => st.stack.pop()},
+    {test: (l) => KEY.elseif.exec(l), run: (m, st) => {
+        st.stack.pop();
+        st.emit(`elif ${expr(m[2], true)}:`);
+        st.stack.push('if');
+    }},
+    {test: (l) => KEY.otherwise.test(l), run: (m, st) => {
+        st.stack.pop();
+        st.emit('else:');
+        st.stack.push('if');
+    }},
+    {test: (l, st) => st.stack[st.stack.length - 1] === 'repeat' && KEY.until.exec(l), run: (m, st) => {
+        st.emit(`if ${expr(m[2], true)}:`);
+        st.emit('break', st.stack.length + 1);
+        st.stack.pop();
+    }},
+    {test: (l) => KEY.ifLine.exec(l), run: (m, st) => {
+        st.emit(`if ${expr(m[2], true)}:`);
+        st.stack.push('if');
+    }},
+    {test: (l) => KEY.whileLine.exec(l), run: (m, st) => {
+        st.emit(`while ${expr(m[2], true)}:`);
+        st.stack.push('while');
+    }},
+    {test: (l) => KEY.repeat.test(l), run: (m, st) => {
+        st.emit('while True:');
+        st.stack.push('repeat');
+    }},
+    {test: (l) => KEY.forLine.exec(l), run: (m, st) => {
+        st.emit(`for ${m[2]} in ${forRange(m)}:`);
+        st.stack.push('for');
+    }},
+    {test: (l) => KEY.funcLine.exec(l), run: (m, st) => {
+        const params = splitTop(m[3]).map((p) => p.replace(/^.*?(\w+)\s*(?::.*)?$/, '$1').replace(/\[\]/g, ''));
+        st.emit(`def ${m[2]}(${params.join(', ')}):`);
+        st.stack.push('def');
+    }},
+    {test: (l) => KEY.ret.exec(l), run: (m, st) => st.emit(`return${m[2] ? ` ${expr(m[2])}` : ''}`)},
+    {test: (l) => KEY.jump.test(l), run: (m, st, l) => st.emit(/^(break|prekini)$/i.test(l) ? 'break' : 'continue')},
+    {test: (l) => KEY.read.exec(l), run: (m, st) => splitTop(m[2]).forEach((v) => st.emit(readCall(v, st.types)))},
+    {test: (l) => {
+        const m = KEY.write.exec(l);
+        return m && !/^\s*(<-|:=|=)/.test(m[2]) ? m : null;
+    }, run: (m, st) => st.emit(printCall(m[2]))},
+    {test: (l) => !/[<:]?=/.test(l) && KEY.declare.exec(l), run: (m, st) => declareLines(m, st.types).forEach((x) => st.emit(x))},
+    {test: (l) => /(<-|:=|←)/.test(l), run: (m, st, l) => {
+        const [lhs, ...rhs] = l.split(/\s*(?:<-|:=|←)\s*/);
+        st.emit(`${lhs.trim()} = ${expr(rhs.join(' '))}`);
+    }},
+    {test: (l) => /^[\w[\], +\-*]+\s*=[^=]/.test(l), run: (m, st, l) => {
+        const at = l.indexOf('=');
+        st.emit(`${l.slice(0, at).trim()} = ${expr(l.slice(at + 1))}`);
+    }},
+    {test: () => true, run: (m, st, l) => st.emit(expr(l))},
+];
+
+/**
  * Rewrite pseudocode as Python.
  *
  * @param {string} code pseudocode
@@ -136,97 +256,24 @@ const printCall = (raw) => {
  */
 export const pseudoToPython = (code) => {
     const out = [];
-    const stack = [];
-    const types = new Map();
-    const emit = (text, depth = stack.length) => out.push(`${'    '.repeat(depth)}${text}`);
-    const lines = String(code || '').replace(/\r/g, '').split('\n');
-    for (const raw of lines) {
-        // Comments: // text, # text and -- text keep their text.
+    const state = {stack: [], types: new Map()};
+    state.emit = (text, depth = state.stack.length) => out.push(`${'    '.repeat(depth)}${text}`);
+    for (const raw of String(code || '').replace(/\r/g, '').split('\n')) {
+        // The comments: // text and # text keep their text.
         const cut = raw.search(/\/\/|#/);
-        const body = cut < 0 ? raw : raw.slice(0, cut);
+        const line = (cut < 0 ? raw : raw.slice(0, cut)).trim().replace(/;$/, '');
         const comment = cut < 0 ? '' : raw.slice(cut + (raw[cut] === '#' ? 1 : 2)).trim();
-        const line = body.trim().replace(/;$/, '');
-        if (!line) {
-            if (comment) {
-                emit(`# ${comment}`);
-            }
-            continue;
-        }
-        let m;
-        if (KEY.skip.test(line) && !stack.length) {
-            continue;
-        } else if (KEY.close.test(line)) {
-            if (stack.length) {
-                stack.pop();
-            }
-        } else if ((m = KEY.elseif.exec(line))) {
-            stack.pop();
-            emit(`elif ${expr(m[2], true)}:`);
-            stack.push('if');
-        } else if (KEY.otherwise.test(line)) {
-            stack.pop();
-            emit('else:');
-            stack.push('if');
-        } else if ((m = KEY.until.exec(line)) && stack[stack.length - 1] === 'repeat') {
-            emit(`if ${expr(m[2], true)}:`);
-            emit('break', stack.length + 1);
-            stack.pop();
-        } else if ((m = KEY.ifLine.exec(line))) {
-            emit(`if ${expr(m[2], true)}:`);
-            stack.push('if');
-        } else if ((m = KEY.whileLine.exec(line))) {
-            emit(`while ${expr(m[2], true)}:`);
-            stack.push('while');
-        } else if (KEY.repeat.test(line)) {
-            emit('while True:');
-            stack.push('repeat');
-        } else if ((m = KEY.forLine.exec(line))) {
-            const [, , v, from, dir, to, step] = m;
-            const down = /downto|dole/i.test(dir) || (step && /^\s*-/.test(step));
-            const a = expr(from);
-            const b = /^-?\d+$/.test(to.trim()) ? String(Number(to) + (down ? -1 : 1)) : `${expr(to)} ${down ? '-' : '+'} 1`;
-            const s = step ? expr(step) : (down ? '-1' : '');
-            emit(`for ${v} in range(${a}, ${b}${s ? `, ${s}` : ''}):`);
-            stack.push('for');
-        } else if ((m = KEY.funcLine.exec(line))) {
-            const params = splitTop(m[3]).map((p) => p.replace(/^.*?(\w+)\s*(?::.*)?$/, '$1').replace(/\[\]/g, ''));
-            emit(`def ${m[2]}(${params.join(', ')}):`);
-            stack.push('def');
-        } else if ((m = KEY.ret.exec(line))) {
-            emit(`return${m[2] ? ` ${expr(m[2])}` : ''}`);
-        } else if (KEY.jump.test(line)) {
-            emit(/^(break|prekini)$/i.test(line) ? 'break' : 'continue');
-        } else if ((m = KEY.read.exec(line))) {
-            splitTop(m[2]).forEach((v) => {
-                const kind = types.get(v.replace(/\[.*$/, '').toLowerCase()) || '0';
-                emit(`${v} = ${kind === '0.0' ? 'float(input())' : (kind === '""' ? 'input()' : 'int(input())')}`);
-            });
-        } else if ((m = KEY.write.exec(line)) && !/^\s*(<-|:=|=)/.test(m[2])) {
-            emit(printCall(m[2]));
-        } else if ((m = KEY.declare.exec(line)) && !/[<:]?=/.test(line)) {
-            const initial = TYPES[m[1].toLowerCase()];
-            splitTop(m[2]).forEach((v) => {
-                const arr = /^(\w+)\s*\[\s*([^\]]+?)\s*\]$/.exec(v);
-                const name = arr ? arr[1] : v.trim();
-                types.set(name.toLowerCase(), initial);
-                // Only an array or a real number needs a first value: the other types are found from the values given.
-                if (arr) {
-                    emit(`${name} = [${initial}] * ${expr(arr[2])}`);
-                } else if (initial === '0.0') {
-                    emit(`${name} = ${initial}`);
+        if (line) {
+            for (const h of HANDLERS) {
+                const m = h.test(line, state);
+                if (m) {
+                    h.run(m, state, line);
+                    break;
                 }
-            });
-        } else if (/(<-|:=|←)/.test(line)) {
-            const [lhs, ...rhs] = line.split(/\s*(?:<-|:=|←)\s*/);
-            emit(`${lhs.trim()} = ${expr(rhs.join(' '))}`);
-        } else if (/^[\w\[\], +\-*]+\s*=[^=]/.test(line)) {
-            const at = line.indexOf('=');
-            emit(`${line.slice(0, at).trim()} = ${expr(line.slice(at + 1))}`);
-        } else {
-            emit(expr(line));
+            }
         }
         if (comment) {
-            emit(`# ${comment}`);
+            state.emit(`# ${comment}`);
         }
     }
     return out.join('\n');
