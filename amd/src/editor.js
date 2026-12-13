@@ -54,6 +54,8 @@ import {detectCodeLang, importCFamily} from './codeimport_c';
 import {importPseudocode, looksLikePseudo} from './codeimport_pseudo';
 import {printAlgorithm} from './printpage';
 import {importFprg, exportFprg} from './flowgorithm';
+import {importDrawio} from './drawioimport';
+import {importScratch} from './scratchimport';
 import {errorText, t as tr} from './strings';
 import {Zoom} from './zoom';
 import {Watch} from './watch';
@@ -222,7 +224,8 @@ export class AlgorithmEditor {
         this.speed = el('input',
             {type: 'range', min: 0, max: 1000, value: 600, 'class': 'tiny_algorithm-speed', title: this.t('speed'),
                 'aria-label': this.t('speed')});
-        this.fileInput = el('input', {type: 'file', accept: '.fprg,.xml,.svg', hidden: true, onchange: (e) => this.importFile(e)});
+        this.fileInput = el('input', {type: 'file', accept: '.fprg,.xml,.svg,.drawio,.dio,.sb3,.json', hidden: true,
+            onchange: (e) => this.importFile(e)});
         this.btnUndo = btn('undo', () => this.undo());
         this.btnRedo = btn('redo', () => this.redo());
         this.btnRun = btn('run', () => this.start(false));
@@ -1445,18 +1448,43 @@ export class AlgorithmEditor {
         if (!file) {
             return;
         }
-        file.text().then((text) => {
-            const svg = /\.svg$/i.test(file.name) || /^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(text);
-            const {program, warnings} = svg ? this.svgProgram(text) : importFprg(text);
+        this.readImport(file).then(({program, warnings, done}) => {
             this.commit(() => {
                 this.program = applyStrict(program, this.codeConfig);
                 this.fnIndex = 0;
                 this.selected = null;
             });
-            const done = this.t(svg ? 'importedsvg' : 'imported');
             this.log(warnings.length ? `${done}\n${warnings.join('\n')}` : done, 'tiny_algorithm-info');
             return null;
         }).catch((err) => this.log(err.message, 'tiny_algorithm-error'));
+    }
+
+    /**
+     * The algorithm in a file: a Scratch project (.sb3 or project.json), a draw.io flowchart, an SVG saved by this plugin
+     * or a Flowgorithm file.
+     *
+     * @param {File} file the file
+     * @returns {Promise<{program: Object, warnings: string[], done: string}>}
+     */
+    async readImport(file) {
+        const opts = {name: this.program.name || 'Program'};
+        const magic = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+        if (magic[0] === 0x50 && magic[1] === 0x4b) {
+            const r = await importScratch(new Uint8Array(await file.arrayBuffer()), opts);
+            return {...r, done: this.t('importedscratch')};
+        }
+        const text = await file.text();
+        if (/<mxfile[\s>]|<mxGraphModel[\s>]/.test(text)) {
+            const r = await importDrawio(text, opts);
+            return {...r, done: this.t('importeddrawio')};
+        }
+        if (/^\s*\{/.test(text) && /"targets"\s*:/.test(text)) {
+            const r = await importScratch(text, opts);
+            return {...r, done: this.t('importedscratch')};
+        }
+        const svg = /\.svg$/i.test(file.name) || /^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(text);
+        const {program, warnings} = svg ? this.svgProgram(text) : importFprg(text);
+        return {program, warnings, done: this.t(svg ? 'importedsvg' : 'imported')};
     }
 
     /**
@@ -1777,6 +1805,7 @@ export class AlgorithmEditor {
             item('templates', () => this.showTemplates()), item('importcode', () => this.showCodeImport()),
             el('hr', {'class': 'dropdown-divider'}),
             item('import', () => this.fileInput.click()), item('importsvg', () => this.fileInput.click()),
+            item('importother', () => this.fileInput.click()),
             item('export', () => this.exportFile()),
             item('copyimage', () => this.copyImage()),
             item('exportsvg', () => this.exportImage('svg')), item('exportpng', () => this.exportImage('png')),

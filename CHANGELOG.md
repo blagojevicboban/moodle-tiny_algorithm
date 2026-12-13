@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.44.0 – 2026-12-14 (stable)
+
+- **draw.io import:** the File menu item Import draw.io / Scratch also opens a flowchart made in draw.io (diagrams.net): a .drawio file, an uncompressed .xml or a compressed diagram. A rhombus is a decision, a parallelogram is a read or a print (a name that has no value yet is read), any other box is the statement written in it (x = x + 1, print x, read n). The loops and branches are found in the graph: a while loop, a repeat loop (the test at the bottom) and an if with or without else. The arrows of a decision are told apart by their labels (Yes / No, Da / Ne, true / false), else the first one is Yes. The text goes through the pseudocode import, so the keywords of 2.41 work.
+- **Scratch import:** a Scratch 3 project (.sb3, or its project.json) becomes an algorithm: set and change variable, say and think, ask and wait (reads answer), if, if else, repeat, forever, repeat until, My Blocks with inputs, the operators (arithmetic, comparisons, and, or, not, join, random, round and the math functions). The scripts under the green flag are used. A block with no counterpart (motion, sound, lists, sensing) stays as a comment and is listed; the types of the variables are guessed.
 ## 2.43.0 – 2026-12-14 (stable)
 
 - **Accessibility:** when stepping, a screen reader hears the variables the step changed (at most three, for example "Changed: i = 3, s = 6.") after the step and the block. A locked block says "locked" in its name for a screen reader.
