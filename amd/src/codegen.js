@@ -893,8 +893,21 @@ export const generateLines = (language, program) => {
             if (l === 'eof') {
                 return lang === 'python' ? '_eof()' : 'EOF()';
             }
+            if (l === 'append' && appendable(n)) {
+                return appendCode(walk(n.args[0]), walk(n.args[1]));
+            }
             return L.call(n.name, callArgs(n), n.args.map((x) => typeOf(x, syms, fns)));
         };
+        // Append(a, v) on a one-dimensional array that grows; C has no such array and keeps the call.
+        const appendable = (n) => n.args.length === 2 && n.args[0].k === 'var' && own(syms, n.args[0].name) &&
+            syms[n.args[0].name].array && !syms[n.args[0].name].matrix && lang !== 'c';
+        const appendCode = (arr, v) => ({
+            python: `${arr}.append(${v})`, javascript: `${arr}.push(${v})`, php: `${arr}[] = ${v}`,
+            cpp: `${arr}.push_back(${v})`,
+            java: `${arr} = java.util.Arrays.copyOf(${arr}, ${arr}.length + 1); ${arr}[${arr}.length - 1] = ${v}`,
+            csharp: `Array.Resize(ref ${arr}, ${arr}.Length + 1); ${arr}[${arr}.Length - 1] = ${v}`,
+            pascal: `SetLength(${arr}, Length(${arr}) + 1); ${arr}[High(${arr})] := ${v}`,
+        }[lang]);
         const arrayLength = (name) => ({python: `len(${name})`, java: `${name}.length`, javascript: `${name}.length`,
             php: `count(${name})`,
             csharp: syms[name].matrix ? `${name}.GetLength(0)` : `${name}.Length`, cpp: `(int) ${name}.size()`,

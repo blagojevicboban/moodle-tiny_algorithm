@@ -658,6 +658,9 @@ export function* execute(program, {maxSteps = 1000000, call = null, seed = null,
                 if (funcs.has(lname)) {
                     return yield* callFunction(funcs.get(lname), args);
                 }
+                if (lname === 'append') {
+                    return append(n, args, env);
+                }
                 if (lname === 'random' || lname === 'eof') {
                     return stateCall(lname, args);
                 }
@@ -735,6 +738,38 @@ export function* execute(program, {maxSteps = 1000000, call = null, seed = null,
             throw new AlgorithmError('badtarget');
         }
     }
+
+    /**
+     * Append(a, value): add an element at the end of the one-dimensional array a (a Declare block with the size 0 makes an
+     * empty one). The value gets the type of the array; the array may not grow past the limits of a Declare block.
+     *
+     * @param {Object} n the call node
+     * @param {Array} args evaluated arguments
+     * @param {Object} env variables
+     */
+    const append = (n, args, env) => {
+        const target = n.args[0];
+        if (n.args.length !== 2) {
+            throw new AlgorithmError('argcount', {name: n.name, count: '2'});
+        }
+        if (!target || target.k !== 'var') {
+            throw new AlgorithmError('notarray', {name: n.name});
+        }
+        const v = lookup(env, target.name);
+        if (v.dims !== 1 || !Array.isArray(v.value) || recordOf(v.type)) {
+            throw new AlgorithmError('notarray', {name: target.name});
+        }
+        if (v.value.length + 1 > MAX_ARRAY_SIZE) {
+            throw new AlgorithmError('arraysize', {size: String(v.value.length + 1), max: String(MAX_ARRAY_SIZE)});
+        }
+        cells += 1;
+        if (cells > MAX_CELLS) {
+            throw new AlgorithmError('memorylimit', {max: String(MAX_CELLS)});
+        }
+        v.cells = (v.cells || 0) + 1;
+        v.value.push(typed(v.type, args[1], target.name));
+        return undefined;
+    };
 
     /**
      * Count a swap: this write to an element puts back the old value of the element written just before, which got the

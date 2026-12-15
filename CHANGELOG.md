@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Arrays that grow, `Append(a, value)`:** a call block adds an element at the end of a one-dimensional array; a Declare block with the size 0 makes an empty one. The value gets the type of the array. Errors: not declared, not an array, a value that does not fit the type, the number of arguments; the limits of a Declare block apply (100000 elements, memory). The Python import reads `a = []` and `a.append(x)` (the element type comes from the appended values), and Generate Code writes `append`, `push`, `[] =`, `push_back`, `Arrays.copyOf`, `Array.Resize` and `SetLength` (C keeps the call). The PHP interpreter of qtype_algorithm does the same (parity tests).
+
 - **Code import, line numbers (internal):** the import functions take an option `lines`; with it every block keeps the number of the line it was made from (`block.line`; for pseudocode the line of the pseudocode itself, and the warnings of a pseudocode import now name the pseudocode line, not the line of the Python made from it). Without the option nothing changes. Used by the VS Code extension Algorithm Flowchart to jump from a block to its code.
 
 ## 2.44.0 – 2026-12-14 (stable)

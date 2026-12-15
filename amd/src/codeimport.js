@@ -1084,10 +1084,26 @@ const scanTypes = (nodes, types, tr) => nodes.forEach((n) => {
             const shape = arrayShape(value, tr);
             if (shape) {
                 set(m[1], shape.type, shape.dims);
+                if (shape.empty && types[m[1].toLowerCase()]) {
+                    types[m[1].toLowerCase()].empty = true;
+                }
             } else if (isInput(value)) {
                 set(m[1], inputType(value));
             } else {
                 set(m[1], tr.typeOf(value));
+            }
+        } catch (e) {
+            // Not an expression this import reads: the line becomes a comment later.
+        }
+    } else if ((m = /^([A-Za-z_]\w*)\.append\s*\((.+)\)$/.exec(n.text))) {
+        // The elements of an empty list get the type of what is appended: text, else Real, else Integer.
+        const old = types[m[1].toLowerCase()];
+        try {
+            if (old && old.empty) {
+                const t = tr.typeOf(parsePy(tokenize(m[2])));
+                const kinds = [old.appended, t];
+                old.type = ['String', 'Real'].find((x) => kinds.includes(x)) || t;
+                old.appended = old.type;
             }
         } catch (e) {
             // Not an expression this import reads: the line becomes a comment later.
@@ -1124,6 +1140,10 @@ const arrayShape = (v, tr) => {
         if (inner && inner.dims === 1) {
             return {type: inner.type, dims: 2, size: v.range.args[0], size2: inner.size, fill: inner.fill};
         }
+    }
+    if (v.k === 'list' && !v.items.length) {
+        // An empty list grows with append(): its type comes from the appended values.
+        return {type: 'Integer', dims: 1, size: {k: 'num', v: '0'}, items: null, empty: true};
     }
     if (v.k === 'list' && v.items.length && v.items.every((x) => x.k !== 'list')) {
         const types = v.items.map((x) => tr.typeOf(x));
@@ -1292,11 +1312,35 @@ const statement = (n, ctx) => {
             !/^[^=]*==/.test(text.slice(0, text.indexOf('=') + 2))) {
         return assignment(m[1], parse(m[2]), ctx);
     }
+    const appended = appendStatement(text, ctx, parse);
+    if (appended) {
+        return appended;
+    }
     const value = parse(text);
     if (value.k === 'call') {
         return [createBlock('call', {expr: tr.expr(value)})];
     }
     throw new Unsupported(text);
+};
+
+/**
+ * A list.append(x) on a list that is an array of the algorithm: the call Append(list, x).
+ *
+ * @param {string} text the statement
+ * @param {Object} ctx
+ * @param {Function} parse text to Python tree
+ * @returns {?Array} the blocks, null when the statement is not an append
+ */
+const appendStatement = (text, ctx, parse) => {
+    const m = /^([A-Za-z_]\w*)\.append\s*\((.+)\)$/.exec(text);
+    if (!m) {
+        return null;
+    }
+    const v = ctx.types[m[1].toLowerCase()];
+    if (!v || v.dims !== 1 || recordOf(v.type)) {
+        throw new Unsupported(text);
+    }
+    return [createBlock('call', {expr: `Append(${v.name || m[1]}, ${ctx.tr.expr(parse(m[2]))})`})];
 };
 
 /**
@@ -1438,9 +1482,10 @@ const assignment = (targetText, value, ctx) => {
     }
     if (shape) {
         const key = target.toLowerCase();
-        types[key] = {...types[key], type: shape.type, dims: shape.dims, name: target};
+        const type = shape.empty && types[key] && types[key].empty ? types[key].type : shape.type;
+        types[key] = {...types[key], type, dims: shape.dims, name: target};
         declared.add(key);
-        const out = [createBlock('declare', {name: target, varType: shape.type, size: tr.expr(shape.size),
+        const out = [createBlock('declare', {name: target, varType: type, size: tr.expr(shape.size),
             ...(shape.dims === 2 ? {size2: tr.expr(shape.size2)} : {})})];
         if (shape.items) {
             shape.items.forEach((x, i) => out.push(createBlock('assign', {target: `${target}[${i}]`, expr: tr.expr(x)})));
