@@ -25,6 +25,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import {importPython} from './codeimport';
+import {walk} from './model';
 
 /** The type words of a declaration and the first value a variable of that type gets. */
 const TYPES = {'integer': '0', 'int': '0', 'real': '0.0', 'float': '0.0', 'double': '0.0', 'string': '""', 'text': '""',
@@ -254,11 +255,25 @@ const HANDLERS = [
  * @param {string} code pseudocode
  * @returns {string} Python
  */
-export const pseudoToPython = (code) => {
+export const pseudoToPython = (code) => pseudoToPythonMapped(code).python;
+
+/**
+ * Pseudocode to Python, with the pseudocode line of every Python line.
+ *
+ * @param {string} code pseudocode
+ * @returns {{python: string, map: number[]}} map[k] is the 1-based pseudocode line of Python line k + 1
+ */
+export const pseudoToPythonMapped = (code) => {
     const out = [];
+    const map = [];
+    let current = 0;
     const state = {stack: [], types: new Map()};
-    state.emit = (text, depth = state.stack.length) => out.push(`${'    '.repeat(depth)}${text}`);
+    state.emit = (text, depth = state.stack.length) => {
+        out.push(`${'    '.repeat(depth)}${text}`);
+        map.push(current);
+    };
     for (const raw of String(code || '').replace(/\r/g, '').split('\n')) {
+        current++;
         // The comments: // text and # text keep their text.
         const cut = raw.search(/\/\/|#/);
         const line = (cut < 0 ? raw : raw.slice(0, cut)).trim().replace(/;$/, '');
@@ -276,7 +291,7 @@ export const pseudoToPython = (code) => {
             state.emit(`# ${comment}`);
         }
     }
-    return out.join('\n');
+    return {python: out.join('\n'), map};
 };
 
 /**
@@ -296,7 +311,23 @@ export const looksLikePseudo = (src) => {
  * A flowchart made from pseudocode.
  *
  * @param {string} code pseudocode
- * @param {{name: string}} [opts]
+ * @param {{name: string, lines: boolean}} [opts] lines: every block keeps the line of the pseudocode (block.line)
  * @returns {{program: Object, blocks: number, warnings: Array}}
  */
-export const importPseudocode = (code, opts = {}) => importPython(pseudoToPython(code), opts);
+export const importPseudocode = (code, opts = {}) => {
+    const {python, map} = pseudoToPythonMapped(code);
+    const result = importPython(python, opts);
+    // The lines of the blocks and of the warnings are the lines of the pseudocode, not of the Python made from it.
+    const line = (n) => map[n - 1] || n;
+    result.warnings.forEach((w) => {
+        w.line = line(w.line);
+    });
+    if (opts.lines) {
+        result.program.functions.forEach((f) => walk(f.body, (b) => {
+            if (b.line !== undefined) {
+                b.line = line(b.line);
+            }
+        }));
+    }
+    return result;
+};

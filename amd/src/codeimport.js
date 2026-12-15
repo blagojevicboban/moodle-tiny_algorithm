@@ -58,6 +58,9 @@ const FUNC_TYPES = Object.assign(Object.create(null), {
  */
 class Unsupported extends Error {}
 
+/** Set by importPython (option lines): blocks get the line of their statement. */
+let stampLines = false;
+
 // The record types of the code being imported (@dataclass classes): lower case name => {name, fields}.
 let records = new Map();
 
@@ -782,9 +785,11 @@ const headerSplit = (text) => {
  * @param {string} code
  * @param {Object} [opts]
  * @param {string} [opts.name] name of the algorithm
+ * @param {boolean} [opts.lines] every block keeps the number of the line it was made from (block.line)
  * @returns {{program: Object, warnings: Array<{line: number, text: string}>, blocks: number}}
  */
-export const importPython = (code, {name = 'Imported'} = {}) => {
+export const importPython = (code, {name = 'Imported', lines = false} = {}) => {
+    stampLines = lines;
     const tree = nest(logicalLines(code));
     const warnings = [];
     const defs = [];
@@ -1181,6 +1186,17 @@ const inputType = (v) => {
  */
 const statements = (nodes, ctx) => {
     const out = [];
+    // With the option "lines" a block keeps the line of the statement it was made from.
+    const stamp = (blocks, n) => {
+        if (stampLines) {
+            blocks.forEach((b) => {
+                if (b.line === undefined) {
+                    b.line = n.line;
+                }
+            });
+        }
+        return blocks;
+    };
     for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
         if (/^if\s/.test(n.text) && n.text.endsWith(':')) {
@@ -1189,10 +1205,10 @@ const statements = (nodes, ctx) => {
             while (nodes[i + 1] && /^(elif\s.*|else\s*):$/.test(nodes[i + 1].text)) {
                 chain.push(nodes[++i]);
             }
-            out.push(...guard(n, ctx, () => [ifChain(chain, ctx)]));
+            out.push(...stamp(guard(n, ctx, () => [ifChain(chain, ctx)]), n));
             continue;
         }
-        out.push(...guard(n, ctx, () => statement(n, ctx)));
+        out.push(...stamp(guard(n, ctx, () => statement(n, ctx)), n));
     }
     return out;
 };

@@ -626,6 +626,9 @@ const parseSwitchBody = (bodyText, baseLine, warnings) => {
  * @param {Array} warnings
  * @returns {Array}
  */
+/** Set by importCFamily (option lines): blocks get the line where their statement starts. */
+let stampLines = false;
+
 // eslint-disable-next-line complexity
 const parseBlock = (src, baseLine, warnings) => {
     const out = [];
@@ -682,8 +685,22 @@ const parseBlock = (src, baseLine, warnings) => {
         return {text: src.slice(start).trim(), line: lineAt(start)};
     };
 
+    let mark = 0;
+    let markLine = baseLine;
+    const stamp = () => {
+        if (stampLines) {
+            out.slice(mark).forEach((b) => {
+                if (b.line === undefined) {
+                    b.line = markLine;
+                }
+            });
+        }
+    };
     while (i < src.length) {
+        stamp();
         skipWs();
+        mark = out.length;
+        markLine = lineAt(i);
         if (i >= src.length) {
             break;
         }
@@ -831,6 +848,7 @@ const parseBlock = (src, baseLine, warnings) => {
         return [createBlock('if', {cond: translateExpr(head), then: thenBlocks, 'else': elseBlocks})];
     }
 
+    stamp();
     return out;
 };
 
@@ -915,9 +933,11 @@ const extractFunctions = (src) => {
  * @param {string} src source code
  * @param {Object} [opts]
  * @param {string} [opts.name] program name
+ * @param {boolean} [opts.lines] every block keeps the number of the line it was made from (block.line)
  * @returns {{program: Object, blocks: number, warnings: Array<{line: number, text: string}>}}
  */
 export const importCFamily = (src, opts = {}) => {
+    stampLines = Boolean(opts.lines);
     const program = createProgram(opts.name || 'Program');
     const warnings = [];
     const {functions, loose} = extractFunctions(String(src || ''));

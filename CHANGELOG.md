@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Code import, line numbers (internal):** the import functions take an option `lines`; with it every block keeps the number of the line it was made from (`block.line`; for pseudocode the line of the pseudocode itself, and the warnings of a pseudocode import now name the pseudocode line, not the line of the Python made from it). Without the option nothing changes. Used by the VS Code extension Algorithm Flowchart to jump from a block to its code.
+
 ## 2.44.0 – 2026-12-14 (stable)
 
 - **draw.io import:** the File menu item Import draw.io / Scratch also opens a flowchart made in draw.io (diagrams.net): a .drawio file, an uncompressed .xml or a compressed diagram. A rhombus is a decision, a parallelogram is a read or a print (a name that has no value yet is read), any other box is the statement written in it (x = x + 1, print x, read n). The loops and branches are found in the graph: a while loop, a repeat loop (the test at the bottom) and an if with or without else. The arrows of a decision are told apart by their labels (Yes / No, Da / Ne, true / false), else the first one is Yes. The text goes through the pseudocode import, so the keywords of 2.41 work.
