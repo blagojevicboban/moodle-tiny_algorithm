@@ -155,7 +155,8 @@ export const STR = {
         'helpresult': 'Result',
         'helpnotes': 'Indexes start from 0: a[0] is the first element of an array and m[i, j] an element of a ' +
             'matrix. Capital and small letters are the same in the names of variables and functions. Text ' +
-            'is written between quotation marks.',
+            'is written between quotation marks. The call Append(a, v) adds the value v at the end of the array a; ' +
+            'a Declare block with the size 0 makes an empty array.',
         'redeclared': 'In {name} these variables are declared more than once: {names}. A second Declare makes a new ' +
             'variable, and the old value is lost.',
         'h.arith': 'Addition, subtraction, multiplication and division (/ can give a real number)',
