@@ -327,10 +327,10 @@ function drawBlock(out, b, cx, y, ctx = {}) {
             tagBranch(out, from, from + 1, `${b.id}:F`);
             // Both branches run into the point below the condition.
             if (!endsInJump(b.then)) {
-                out.push({t: 'line', pts: [[tAxis, my + th], [tAxis, end], [cx, end]], arrow: true, branch: `${b.id}:T`});
+                out.push({t: 'line', pts: [[tAxis, my + th], [tAxis, end], [cx, end]], branch: `${b.id}:T`});
             }
             if (!endsInJump(b.else)) {
-                out.push({t: 'line', pts: [[eAxis, my + eh], [eAxis, end], [cx, end]], arrow: true, branch: `${b.id}:F`});
+                out.push({t: 'line', pts: [[eAxis, my + eh], [eAxis, end], [cx, end]], branch: `${b.id}:F`});
             }
             return m.h;
         }
