@@ -51,8 +51,10 @@ import {openComplexity} from './complexity';
 import {openCompare} from './compare';
 import {importPython} from './codeimport';
 import {detectCodeLang, importCFamily} from './codeimport_c';
+import {importJavaScript, looksLikeJS} from './codeimport_js';
 import {importPseudocode, looksLikePseudo} from './codeimport_pseudo';
 import {printAlgorithm} from './printpage';
+import {recordExecutionWebm} from './record';
 import {importFprg, exportFprg} from './flowgorithm';
 import {importDrawio} from './drawioimport';
 import {importScratch} from './scratchimport';
@@ -1544,6 +1546,19 @@ export class AlgorithmEditor {
             diagram: this.t('printdiagram'), code: this.t('printcode')});
     }
 
+    /** Record the step-by-step execution of the algorithm as a WebM video. */
+    async exportVideo() {
+        const blob = await recordExecutionWebm(this.program);
+        if (!blob) {
+            showToast(this.root, this.t('exportwebmnosupport'));
+            return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = el('a', {href: url, download: `${this.fileName()}-run.webm`});
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
     /**
      * Download all functions as one picture. The SVG keeps the model, so it can be inserted and edited again.
      *
@@ -1809,6 +1824,7 @@ export class AlgorithmEditor {
             item('export', () => this.exportFile()),
             item('copyimage', () => this.copyImage()),
             item('exportsvg', () => this.exportImage('svg')), item('exportpng', () => this.exportImage('png')),
+            item('exportwebm', () => this.exportVideo()),
             item('printpage', () => this.printPage()),
             el('hr', {'class': 'dropdown-divider'})] : [];
         this.fileMenu = el('div', {'class': 'tiny_algorithm-filemenu', role: 'menu', onkeydown: (ev) => {
@@ -1932,9 +1948,10 @@ export class AlgorithmEditor {
     showCodeImport() {
         const langSel = el('select', {'class': 'form-control form-control-sm tiny_algorithm-ci-lang',
             'aria-label': this.t('codelang')},
-        el('option', {value: 'auto'}, 'Auto (Python / C / C++ / Java / C# / pseudocode)'),
+        el('option', {value: 'auto'}, 'Auto (Python / C / C++ / Java / C# / JavaScript / pseudocode)'),
         el('option', {value: 'python'}, 'Python'),
         el('option', {value: 'c'}, 'C / C++ / Java / C#'),
+        el('option', {value: 'js'}, 'JavaScript'),
         el('option', {value: 'pseudo'}, 'Pseudocode'));
         const area = el('textarea', {'class': 'form-control tiny_algorithm-ci-code', rows: '10', spellcheck: 'false',
             'aria-label': this.t('ciarea'), placeholder: 'n = int(input())\nfor i in range(1, n + 1):\n    print(i * i)'});
@@ -1942,11 +1959,13 @@ export class AlgorithmEditor {
         let dlg = null;
         const make = () => {
             let picked = langSel.value === 'auto' ? detectCodeLang(area.value) : langSel.value;
-            if (langSel.value === 'auto' && picked === 'python' && looksLikePseudo(area.value)) {
+            if (langSel.value === 'auto' && picked === 'python' && looksLikeJS(area.value)) {
+                picked = 'js';
+            } else if (langSel.value === 'auto' && picked === 'python' && looksLikePseudo(area.value)) {
                 picked = 'pseudo';
             }
             const opts = {name: this.program.name || 'Program'};
-            const importers = {c: importCFamily, pseudo: importPseudocode, python: importPython};
+            const importers = {c: importCFamily, js: importJavaScript, pseudo: importPseudocode, python: importPython};
             const result = importers[picked](area.value, opts);
             if (!result.blocks) {
                 note.textContent = this.t('ciempty');

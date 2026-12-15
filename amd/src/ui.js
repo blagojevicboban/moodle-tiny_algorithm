@@ -37,6 +37,7 @@ import {load as loadStrings} from './langstrings';
 import {createProgram, deserialize, serialize, walk} from './model';
 import {extractModel} from './render';
 import {TestsPanel, deserializeTests, serializeTests} from './tests';
+import {openMutationReport} from './mutate';
 
 const svgToDataUri = (svg) => {
     const bytes = new TextEncoder().encode(svg);
@@ -291,6 +292,7 @@ export const openEditor = async(editor) => {
     const tests = new TestsPanel(pane('tests'), {
         tests: existing ? deserializeTests(existing.getAttribute(testsAttribute)) : [],
         mode: 'teacher', lang, getSolution: () => widget.getProgram(),
+        onCheckQuality: () => openMutationReport(root, widget.getProgram(), tests.getTests().tests, {}, lang),
     });
 
     const showTab = (name) => {

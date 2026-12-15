@@ -97,6 +97,11 @@ export const analysisCsv = (a) => {
         rows.push([t('anastructures'), t('anacount')]);
         a.structures.forEach((s) => rows.push([s.label || s.name, s.count]));
     }
+    if (a.clusters && a.clusters.length) {
+        rows.push([]);
+        rows.push([t('anaclusterstrategy'), t('anacount'), t('anapassed')]);
+        a.clusters.forEach((c) => rows.push([c.label, c.count, c.passed]));
+    }
     return rows.map((r) => r.map(field).join(',')).join('\r\n') + '\r\n';
 };
 
@@ -186,6 +191,24 @@ const heatMap = (a, solution, lang) => {
 };
 
 /**
+ * Table of structural solution clusters (grouped by normalized AST).
+ *
+ * @param {Array} clusters
+ * @returns {HTMLElement}
+ */
+const clustersTable = (clusters) => {
+    const head = el('tr', {}, ...['anaclusterstrategy', 'anacount', 'anapassed', 'anagrades']
+        .map((k) => el('th', {scope: 'col'}, t(k))));
+    const rows = clusters.map((c) => el('tr', {},
+        el('td', {}, el('code', {}, c.label),
+            c.identical ? el('span', {'class': 'tiny_algorithm-ana-hidden'}, t('anaclusteridentical')) : null),
+        el('td', {}, String(c.count)),
+        el('td', {}, `${c.passed}/${c.count}`),
+        el('td', {}, c.avggrade >= 0 ? `${c.avggrade} %` : '—')));
+    return el('table', {'class': 'tiny_algorithm-ana-table'}, el('thead', {}, head), el('tbody', {}, ...rows));
+};
+
+/**
  * Draw the analysis.
  *
  * @param {HTMLElement} box where it goes
@@ -227,6 +250,8 @@ export const drawAnalysis = (box, a, {lang = null, download = null} = {}) => {
         a.structures.length ? section(t('anastructures'), el('ul', {},
             ...a.structures.map((s) => el('li', {}, `${s.label || s.name}: `,
                 el('span', {'class': 'tiny_algorithm-ana-times'}, t('anatimes', {count: String(s.count)})))))) : null,
+        a.clusters && a.clusters.length ? section(t('anaclusters'),
+            el('div', {'class': 'tiny_algorithm-ana-scroll'}, clustersTable(a.clusters))) : null,
         solution && a.blocks.length ? section(t('anaheat'), heatMap(a, solution, lang)) : null,
     ].filter(Boolean));
 };

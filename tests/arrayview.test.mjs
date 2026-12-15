@@ -259,3 +259,26 @@ test('the stack, queue and heap examples run and leave the structures in the exp
     assert.equal(heap.length, 7);
     heap.forEach((x, i) => i > 0 && assert.ok(heap[Math.floor((i - 1) / 2)] >= x));
 });
+
+test('shapeMarkers parses @stack, @queue, @heap and @graph annotations and graphLayout places vertices', async() => {
+    const {shapeMarkers, graphLayout, activeRegion, MAX_GRAPH} = await import('../amd/src/arrayview.js');
+    const p = createProgram();
+    p.functions[0].body = [
+        B('comment', {text: '@stack s vrh'}),
+        B('declare', {name: 'q', varType: 'Integer', size: '5', note: '@queue q poc kraj'}),
+        B('declare', {name: 'h', varType: 'Integer', size: '7', note: '@heap h'}),
+        B('declare', {name: 'g', varType: 'Integer', size: '4, 4', note: '@graph g pos'}),
+    ];
+    const markers = shapeMarkers(p);
+    assert.deepEqual(markers.get('s'), {kind: 'stack', array: 's', vars: ['vrh']});
+    assert.deepEqual(markers.get('q'), {kind: 'queue', array: 'q', vars: ['poc', 'kraj']});
+    assert.deepEqual(markers.get('h'), {kind: 'tree', array: 'h', vars: []});
+    assert.deepEqual(markers.get('g'), {kind: 'graph', array: 'g', vars: ['pos']});
+    const ints = (o) => new Map(Object.entries(o).map(([k, v]) => [k, {name: k, value: v}]));
+    assert.deepEqual(activeRegion('stack', ints({vrh: 2}), 6, ['vrh']), {from: 0, to: 2});
+    assert.deepEqual(activeRegion('queue', ints({poc: 1, kraj: 3}), 6, ['poc', 'kraj']), {from: 1, to: 3});
+    const layout = graphLayout(4);
+    assert.equal(layout.length, 4);
+    assert.ok(layout.every((n) => n.x >= 0 && n.x <= 1 && n.y >= 0 && n.y <= 1));
+    assert.equal(graphLayout(100).length, MAX_GRAPH);
+});

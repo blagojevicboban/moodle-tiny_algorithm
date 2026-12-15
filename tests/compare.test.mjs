@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
-import {compareRuns, measureRun, outputAt} from '../amd/src/compare.js';
+import {compareRuns, frameAt, measureRun, outputAt} from '../amd/src/compare.js';
 
 const prog = (...body) => {
     const p = createProgram();
@@ -70,4 +70,20 @@ test('an error stops one run only', () => {
     assert.equal(r.same, false);
     assert.ok(r.b.error);
     assert.equal(r.a.error, null);
+});
+
+test('race frames capture per-step numeric arrays and changed indices', () => {
+    const p = prog(
+        B('declare', {name: 'a', varType: 'Integer', size: '3'}),
+        B('assign', {target: 'a[0]', expr: '5'}),
+        B('assign', {target: 'a[1]', expr: '2'}),
+        B('assign', {target: 'a[2]', expr: '8'}),
+    );
+    const run = measureRun(p, '');
+    assert.ok(run.frames.length >= 4);
+    assert.equal(frameAt(run, 0).array, null);
+    const last = frameAt(run, run.steps);
+    assert.equal(last.array.name, 'a');
+    assert.deepEqual(last.array.values, [5, 2, 8]);
+    assert.ok(run.frames.some((f) => f.changed.includes(1)));
 });

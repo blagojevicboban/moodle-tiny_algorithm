@@ -323,11 +323,14 @@ export class TestsPanel {
      * @param {boolean} [opts.weightOption] the teacher can give a test a weight in the grade (question type)
      * @param {Function} [opts.onChange] (tests) => called when the teacher changes the tests
      * @param {Function} [opts.onRunInputs] (values) => step through the algorithm with the inputs of a failed test
+     * @param {Function} [opts.onCheckQuality] () => run mutation testing report on the teacher's tests
      * @param {Object} [opts.codeConfig] configuration of the page; with ai a failed test has a Hint from AI button
      */
     constructor(host, {tests = [], mode = 'student', lang = null, getProgram = null, getSolution = null, check = {},
-            hiddenOption = false, weightOption = false, onChange = null, onRunInputs = null, codeConfig = {}} = {}) {
+            hiddenOption = false, weightOption = false, onChange = null, onRunInputs = null, onCheckQuality = null,
+            codeConfig = {}} = {}) {
         this.onRunInputs = onRunInputs;
+        this.onCheckQuality = onCheckQuality;
         this.codeConfig = codeConfig || {};
         this.tests = tests.map((tc) => ({...tc}));
         this.mode = mode;
@@ -402,7 +405,8 @@ export class TestsPanel {
                 this.changed();
                 const areas = this.root.querySelectorAll('textarea');
                 areas[areas.length - 1].focus();
-            }), btn('refreshexpected', () => this.refreshExpected()));
+            }), btn('refreshexpected', () => this.refreshExpected()),
+                ...(this.onCheckQuality ? [btn('checkquality', () => this.onCheckQuality())] : []));
         } else {
             head.append(btn('runtests', () => this.run(), 'btn-primary'));
             if (this.results) {

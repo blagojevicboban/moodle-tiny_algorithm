@@ -23,6 +23,8 @@
  */
 import {cloneProgram, findBlock, walk} from './model';
 import {runTests} from './tests';
+import {el, openDialog} from './dialog';
+import {t} from './strings';
 
 /** Fields of each kind of block that a mutation may change (the same list is in qtype_algorithm\local\findbug). */
 export const MUTABLE_FIELDS = {
@@ -228,4 +230,62 @@ export const detectedMutations = (program, tests, check = {}, lang = null) => {
 export const fixPasses = (buggy, blockId, fields, tests, check = {}) => {
     const fixed = withFields(buggy, blockId, fields);
     return Boolean(fixed) && tests.length > 0 && runTests(fixed, tests, null, check).every((r) => r.pass);
+};
+
+/**
+ * Mutation testing report for a teacher's test suite: how many small mutations of the solution are caught by the
+ * tests, and which mutations survive (pass every test).
+ *
+ * @param {Object} program the teacher's solution
+ * @param {Array} tests tests with expected outputs
+ * @param {Object} [check] comparison options
+ * @param {string|null} [lang] UI language
+ * @returns {{total: number, killed: Array, survived: Array, score: number}}
+ */
+export const mutationReport = (program, tests, check = {}, lang = null) => {
+    const all = mutations(program);
+    if (!tests || !tests.length) {
+        return {total: all.length, killed: [], survived: all, score: 0};
+    }
+    const killed = [];
+    const survived = [];
+    all.forEach((m) => {
+        const changed = withFields(program, m.block, {[m.field]: m.after});
+        const failed = changed ? runTests(changed, tests, lang, check).filter((r) => !r.pass).length : 0;
+        if (failed > 0) {
+            killed.push({...m, failed});
+        } else {
+            survived.push(m);
+        }
+    });
+    const score = all.length ? Math.round((killed.length / all.length) * 100) : 100;
+    return {total: all.length, killed, survived, score};
+};
+
+/**
+ * Open a dialog showing the mutation testing report for the teacher's test suite.
+ *
+ * @param {HTMLElement} host widget root
+ * @param {Object} program teacher's solution
+ * @param {Array} tests tests with expected outputs
+ * @param {Object} [check] comparison options
+ * @param {string|null} [lang] UI language
+ */
+export const openMutationReport = (host, program, tests, check = {}, lang = null) => {
+    if (!tests || !tests.length) {
+        openDialog(host, t('muttitle', {}, lang), el('p', {}, t('mutnotests', {}, lang)));
+        return;
+    }
+    const report = mutationReport(program, tests, check, lang);
+    const items = report.survived.slice(0, 30).map((m) => el('li', {},
+        el('code', {}, `${m.before} \u2192 ${m.after}`), ` (${m.kind})`));
+    const body = el('div', {'class': 'tiny_algorithm-mut'},
+        el('p', {'class': 'font-weight-bold fw-bold'}, t('mutscore', {
+            score: String(report.score), killed: String(report.killed.length), total: String(report.total),
+        }, lang)),
+        report.survived.length === 0
+            ? el('p', {'class': 'text-success'}, t('mutallcaught', {}, lang))
+            : el('div', {}, el('p', {}, t('mutsurvived', {count: String(report.survived.length)}, lang)),
+                el('ul', {}, ...items)));
+    openDialog(host, t('muttitle', {}, lang), body);
 };

@@ -2413,3 +2413,60 @@ html.tiny_algorithm-noscroll body {
     max-height: 12rem;
     overflow: auto;
 }
+
+.tiny_algorithm-cmp-speed {
+    width: auto;
+}
+
+.tiny_algorithm-cmp-racemeta {
+    font-size: .8rem;
+    color: #555;
+    margin: .2rem 0 .4rem;
+}
+
+.tiny_algorithm-cmp-racebox {
+    border: 1px solid #dee2e6;
+    border-radius: .25rem;
+    padding: .4rem .5rem;
+    margin-bottom: .5rem;
+    background: #f8f9fa;
+}
+
+.tiny_algorithm-cmp-racename {
+    font-size: .75rem;
+    font-weight: 600;
+    margin-bottom: .25rem;
+}
+
+.tiny_algorithm-cmp-racebars {
+    display: flex;
+    align-items: flex-end;
+    gap: .2rem;
+    height: 4.5rem;
+}
+
+.tiny_algorithm-cmp-racecol {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+}
+
+.tiny_algorithm-cmp-racebar {
+    width: 100%;
+    border-radius: .15rem .15rem 0 0;
+    transition: height .12s ease;
+}
+
+.tiny_algorithm-cmp-racebar-hit {
+    outline: 2px solid #2b8a3e;
+}
+
+.tiny_algorithm-cmp-raceval {
+    font-size: .7rem;
+    line-height: 1.1;
+    margin-top: .1rem;
+}

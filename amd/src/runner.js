@@ -235,10 +235,14 @@ export class AlgorithmRunner {
                 el('button', {type: 'button', 'class': 'btn btn-primary btn-sm my-1', onclick: () => this.runCode()},
                     this.t('runcode')),
                 this.runCodeOutput);
+            this.openCodeLabBtn = el('button', {type: 'button',
+                'class': 'btn btn-outline-primary btn-sm tiny_algorithm-btn-codelab',
+                title: this.t('opencodelab'), 'aria-label': this.t('opencodelab'),
+                onclick: () => this.openInCodeLab()}, '🚀 CodeLab');
             this.codePane = el('div', {'class': 'tiny_algorithm-view-code'},
                 el('div', {'class': 'tiny_algorithm-code-bar'}, el('strong', {}, this.t('code')), this.codeSelect,
                     btn('copy', () => navigator.clipboard && navigator.clipboard.writeText(this.codeText || '')),
-                    this.runCodeBtn, close),
+                    this.runCodeBtn, this.openCodeLabBtn, close),
                 this.runCodeBox,
                 this.codeEl);
             this.root.append(this.codePane);
@@ -444,6 +448,27 @@ export class AlgorithmRunner {
         return Array.isArray(this.codeConfig.codelab) && this.codeConfig.codelab.includes(this.codeLang);
     }
 
+    /**
+     * Prepare the generated code for CodeLab (sessionStorage + clipboard) so a new CodeLab block starts from it.
+     */
+    openInCodeLab() {
+        const langMap = {js: 'javascript', csharp: 'csharp', cpp: 'cpp', python: 'python', c: 'c', java: 'java',
+            php: 'php', pascal: 'pascal', go: 'go', rust: 'rust'};
+        const code = this.codeText || '';
+        const lang = langMap[this.codeLang] || this.codeLang;
+        try {
+            window.sessionStorage.setItem('codelab_import', JSON.stringify({
+                lang, code, name: this.program.name || 'Algorithm', time: Date.now(),
+            }));
+        } catch (e) {
+            // Private browsing / quota.
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).catch(() => null);
+        }
+        this.announce(this.t('codelabcopied'));
+    }
+
     toggleRunCode() {
         const open = this.runCodeBox.hidden;
         this.runCodeBox.hidden = !open;
@@ -482,6 +507,9 @@ export class AlgorithmRunner {
             if (!can) {
                 this.runCodeBox.hidden = true;
             }
+        }
+        if (this.openCodeLabBtn) {
+            this.openCodeLabBtn.hidden = this.codeLang === 'pseudo';
         }
         try {
             this.codeText = showCode(this.codeEl, this.codeLang, this.program);

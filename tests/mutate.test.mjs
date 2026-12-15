@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
-import {detectedMutations, fixPasses, mutateExpression, mutations, withFields} from '../amd/src/mutate.js';
+import {detectedMutations, fixPasses, mutateExpression, mutationReport, mutations, withFields} from '../amd/src/mutate.js';
 import {computeExpected} from '../amd/src/tests.js';
 
 const texts = (src, field) => mutateExpression(src, field).map((m) => m.text);
@@ -83,4 +83,15 @@ test('a fix changes only the fields a mutation may change', () => {
     assert.equal(changed.functions[0].body[3].end, '5');
     assert.equal(changed.functions[0].body[3].variable, 'i');
     assert.equal(p.functions[0].body[3].end, 'n');
+});
+
+test('mutationReport separates killed and survived mutations and computes score', () => {
+    const p = program();
+    const weak = computeExpected(p, [{inputs: '1'}]).tests;
+    const strong = computeExpected(p, [{inputs: '1'}, {inputs: '4'}, {inputs: '0'}]).tests;
+    const rWeak = mutationReport(p, weak);
+    const rStrong = mutationReport(p, strong);
+    assert.equal(rWeak.killed.length + rWeak.survived.length, rWeak.total);
+    assert.ok(rStrong.killed.length >= rWeak.killed.length);
+    assert.ok(rStrong.score >= rWeak.score);
 });

@@ -201,6 +201,58 @@ export const SHAPES = ['bars', 'stack', 'queue', 'tree'];
 /** Most elements drawn as nodes of a tree (five levels). */
 export const MAX_TREE = 31;
 
+/** Most vertices drawn in a graph from an adjacency matrix. */
+export const MAX_GRAPH = 16;
+
+/**
+ * Explicit data-structure annotations in block comments or Comment blocks:
+ * "@stack s [top]", "@queue q [head] [tail]", "@heap a [n]" / "@tree a [n]", "@graph adj [visited]".
+ *
+ * @param {Object} program
+ * @returns {Map<string, {kind: string, array: string, vars: string[]}>} keyed by lower-case array name
+ */
+export const shapeMarkers = (program) => {
+    const found = new Map();
+    const scan = (text) => {
+        const re = /@(stack|queue|heap|tree|graph)\s+([A-Za-z_]\w*)(?:[ \t]+([A-Za-z_]\w*))?(?:[ \t]+([A-Za-z_]\w*))?/gi;
+        let m;
+        while ((m = re.exec(String(text || '')))) {
+            const rawKind = m[1].toLowerCase();
+            const kind = rawKind === 'heap' ? 'tree' : rawKind;
+            const array = m[2].toLowerCase();
+            const vars = [m[3], m[4]].filter(Boolean).map((n) => n.toLowerCase());
+            if (!found.has(array)) {
+                found.set(array, {kind, array, vars});
+            }
+        }
+    };
+    const visit = (list) => (list || []).forEach((b) => {
+        scan(b.note);
+        if (b.type === 'comment') {
+            scan(b.text);
+        }
+        ['then', 'else', 'body'].forEach((k) => visit(b[k]));
+    });
+    ((program && program.functions) || []).forEach((f) => visit(f.body));
+    return found;
+};
+
+/**
+ * Circular coordinates for the vertices of a graph (0 .. min(count, MAX_GRAPH) - 1).
+ *
+ * @param {number} count number of vertices
+ * @returns {Array<{i: number, x: number, y: number}>} x and y in [0.15, 0.85]
+ */
+export const graphLayout = (count) => {
+    const n = Math.min(Math.max(0, count), MAX_GRAPH);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+        const angle = (2 * Math.PI * i) / Math.max(1, n) - Math.PI / 2;
+        out.push({i, x: 0.5 + 0.36 * Math.cos(angle), y: 0.5 + 0.36 * Math.sin(angle)});
+    }
+    return out;
+};
+
 /**
  * The way an array is drawn first, from its name: stack, queue or heap / tree words in it.
  *
@@ -226,12 +278,17 @@ export const guessShape = (name) => {
  * @param {string} shape one of SHAPES
  * @param {Map<string, {value: number}>} ints integer variables of the step by lower-case name
  * @param {number} length elements of the array
+ * @param {string[]} [vars] explicit index variable names from @stack / @queue
  * @returns {?{from: number, to: number}} to < from when it is empty, null when the variables are not there
  */
-export const activeRegion = (shape, ints, length) => {
+export const activeRegion = (shape, ints, length, vars = []) => {
     const get = (...names) => names.map((n) => ints.get(n)).find(Boolean);
     const clip = (from, to) => ({from: Math.max(0, from), to: Math.min(length - 1, to)});
     if (shape === 'stack') {
+        if (vars.length >= 1) {
+            const explicit = ints.get(vars[0]);
+            return explicit ? clip(0, explicit.value) : null;
+        }
         const top = get('top', 'tos');
         if (top) {
             return clip(0, top.value);
@@ -240,6 +297,11 @@ export const activeRegion = (shape, ints, length) => {
         return count ? clip(0, count.value - 1) : null;
     }
     if (shape === 'queue') {
+        if (vars.length >= 2) {
+            const h = ints.get(vars[0]);
+            const tVar = ints.get(vars[1]);
+            return h && tVar ? clip(h.value, tVar.value) : null;
+        }
         const front = get('front', 'head', 'first');
         const rear = get('rear', 'back', 'last');
         const tail = get('tail');
@@ -341,6 +403,7 @@ export class ArrayView {
         this.pace = pace;
         this.indexes = indexNames(program);
         this.ranges = rangeMarkers(program);
+        this.markers = shapeMarkers(program);
         this.root = el('div', 'tiny_algorithm-arrays');
         this.empty = el('p', 'tiny_algorithm-arrays-empty', t('arraysempty', null, lang));
         // Comparisons, swaps, reads and writes since the start of the run (the interpreter counts them).
@@ -394,7 +457,7 @@ export class ArrayView {
             const names = [...new Set([...(this.indexes.get(name) || []), ...ranges.flatMap((r) => [r.low, r.high])])];
             const pointers = names.map((n) => ints.get(n)).filter(Boolean);
             const range = ranges.map((r) => ({...r, ...rangeAt(r, ints, a.value.length)})).find((r) => r.from !== undefined);
-            box.last = [a, access, pointers, range || null, ints];
+            box.last = [a, access, pointers, range || null, ints, arrays];
             this.fill(box, ...box.last);
             if (box.row && !box.table) {
                 const pair = swapped ? swapIn(box.history, a.value) : null;
@@ -420,7 +483,8 @@ export class ArrayView {
         box.title = el('div', 'tiny_algorithm-array-title');
         box.note = el('div', 'tiny_algorithm-array-note');
         box.root.append(box.title);
-        box.shape = guessShape(a.name);
+        box.marker = this.markers.get(a.name.toLowerCase()) || null;
+        box.shape = box.marker && box.marker.kind !== 'graph' ? box.marker.kind : guessShape(a.name);
         if (a.dims === 1 && a.value.length && !a.value.every(isRecord)) {
             // How the elements are drawn: bars or boxes, a stack, a queue or a tree.
             box.pick = el('select', 'tiny_algorithm-array-shape');
@@ -587,6 +651,74 @@ export class ArrayView {
     }
 
     /**
+     * Draw an adjacency matrix marked with "@graph adj [visited]" as an SVG graph.
+     *
+     * @param {Object} box
+     * @param {Object} a 2D matrix of the step
+     * @param {Array} access elements accessed by the last block
+     * @param {?Array} visited optional 1D array marking visited vertices (truthy / non-zero)
+     * @param {boolean} on draw it (else remove)
+     */
+    drawGraph(box, a, access, visited, on) {
+        if (!on || !a.value.length) {
+            if (box.graph) {
+                box.graph.remove();
+                box.graph = null;
+            }
+            return;
+        }
+        const SVG = 'http://www.w3.org/2000/svg';
+        const n = Math.min(a.value.length, a.value[0] ? a.value[0].length : 0, MAX_GRAPH);
+        const nodes = graphLayout(n);
+        const W = 260;
+        const H = 200;
+        const svg = document.createElementNS(SVG, 'svg');
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        svg.setAttribute('class', 'tiny_algorithm-array-treesvg');
+        svg.setAttribute('aria-hidden', 'true');
+        const at = (node) => [node.x * W, node.y * H];
+        for (let i = 0; i < n; i++) {
+            for (let j = 0; j < n; j++) {
+                const w = a.value[i][j];
+                if (!w) {
+                    continue;
+                }
+                const [x1, y1] = at(nodes[i]);
+                const [x2, y2] = at(nodes[j]);
+                const hit = access.some((x) => x.i === i && x.j === j);
+                const line = document.createElementNS(SVG, 'line');
+                Object.entries({x1, y1, x2, y2, stroke: hit ? '#f59e0b' : '#94a3b8', 'stroke-width': hit ? '2.5' : '1.5'})
+                    .forEach(([k, v]) => line.setAttribute(k, v));
+                svg.append(line);
+            }
+        }
+        nodes.forEach((node) => {
+            const [cx, cy] = at(node);
+            const isVisited = Boolean(visited && visited[node.i]);
+            const hit = access.some((x) => x.i === node.i || x.j === node.i);
+            const circle = document.createElementNS(SVG, 'circle');
+            circle.setAttribute('cx', cx);
+            circle.setAttribute('cy', cy);
+            circle.setAttribute('r', 13);
+            circle.setAttribute('stroke', '#475569');
+            circle.setAttribute('fill', isVisited ? '#4ade80' : (hit ? '#fbbf24' : '#fff'));
+            const text = document.createElementNS(SVG, 'text');
+            text.setAttribute('x', cx);
+            text.setAttribute('y', cy + 4);
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('font-size', '11');
+            text.textContent = String(node.i);
+            svg.append(circle, text);
+        });
+        if (box.graph) {
+            box.graph.replaceWith(svg);
+        } else if (box.grid) {
+            box.grid.after(svg);
+        }
+        box.graph = svg;
+    }
+
+    /**
      * Show the values of a step, the elements read and written, and the index variables.
      *
      * @param {Object} box
@@ -595,8 +727,9 @@ export class ArrayView {
      * @param {Array} pointers integer variables used as its index
      * @param {?Object} [range] the part marked by "@range" ({low, high, from, to}), for a one-dimensional array
      * @param {Map<string, {value: number}>} [ints] integer variables of the step (for the part of a stack or queue)
+     * @param {Array} [allArrays] all arrays of the step (for @graph visited lookup)
      */
-    fill(box, a, access, pointers, range = null, ints = new Map()) {
+    fill(box, a, access, pointers, range = null, ints = new Map(), allArrays = []) {
         const mark = (cell, hit) => {
             cell.classList.toggle('tiny_algorithm-array-read', hit === 'r');
             cell.classList.toggle('tiny_algorithm-array-written', hit === 'w');
@@ -642,6 +775,11 @@ export class ArrayView {
                 }
                 mark(c, hitAt(i, j));
             }));
+            const isGraph = Boolean(box.marker && box.marker.kind === 'graph') ||
+                (a.value.length === (a.value[0] ? a.value[0].length : 0) && /graph|adj/.test(a.name.toLowerCase()));
+            const visName = box.marker && box.marker.vars[0] ? box.marker.vars[0] : 'visited';
+            const visArr = allArrays.find((x) => x.dims === 1 && x.name.toLowerCase() === visName);
+            this.drawGraph(box, a, access, visArr ? visArr.value : null, isGraph);
             box.text.textContent = t('arrayvalues', {name: a.name, values: a.value.map((r) => r.map(show).join(', '))
                 .join('; ')}, this.lang);
             return;
@@ -650,7 +788,7 @@ export class ArrayView {
         const shape = box.shape || 'bars';
         SHAPES.forEach((s) => box.root.classList.toggle(`tiny_algorithm-shape-${s}`, s === shape));
         box.root.classList.toggle('tiny_algorithm-array-bars', numbers && shape === 'bars');
-        const region = activeRegion(shape, ints, a.value.length);
+        const region = activeRegion(shape, ints, a.value.length, box.marker ? box.marker.vars : []);
         const lo = numbers ? Math.min(0, ...a.value) : 0;
         const hi = numbers ? Math.max(0, ...a.value) : 0;
         const span = hi - lo || 1;
