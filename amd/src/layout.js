@@ -224,6 +224,9 @@ function measureBlock(b) {
     }
 }
 
+// A list that ends with Break, Continue or Return does not go on: its jump line is the only way out.
+const endsInJump = (list) => list.length > 0 && ['break', 'continue', 'return'].includes(list[list.length - 1].type);
+
 // Mark the lines from index from on (up to, not including, index to) as the branch of a decision.
 const tagBranch = (out, from, to, key) => out.slice(from, to).forEach((it) => {
     if (it.t === 'line') {
@@ -260,7 +263,7 @@ const lineAfter = (prev, cx, cy, arrow) => {
  *     faded: the blocks can never run
  * @returns {number}
  */
-const drawList = (out, list, cx, y, endArrow = false, ctx = {}) => {
+const drawList = (out, list, cx, y, endArrow = false, ctx = {}, trail = true) => {
     let cy = y;
     let jumped = Boolean(ctx.faded);
     list.forEach((b, i) => {
@@ -271,7 +274,9 @@ const drawList = (out, list, cx, y, endArrow = false, ctx = {}) => {
         // Blocks after a Break, Continue or Return in the same list are never reached.
         jumped = jumped || ['break', 'continue', 'return'].includes(b.type);
     });
-    out.push(lineAfter(list[list.length - 1], cx, cy, endArrow));
+    if (trail) {
+        out.push(lineAfter(list[list.length - 1], cx, cy, endArrow));
+    }
     out.push({t: 'slot', x: cx, y: cy + G / 2, list, index: list.length, inLoop: Boolean(ctx.loop)});
     return cy + G - y;
 };
@@ -314,14 +319,18 @@ function drawBlock(out, b, cx, y, ctx = {}) {
             // The first line of each branch belongs to it too.
             let from = out.length;
             const inner = {...ctx, tail};
-            const th = drawList(out, b.then, tAxis, my, false, inner);
+            const th = drawList(out, b.then, tAxis, my, false, inner, !endsInJump(b.then));
             tagBranch(out, from, from + 1, `${b.id}:T`);
             from = out.length;
-            const eh = drawList(out, b.else, eAxis, my, false, inner);
+            const eh = drawList(out, b.else, eAxis, my, false, inner, !endsInJump(b.else));
             tagBranch(out, from, from + 1, `${b.id}:F`);
             // Both branches run into the point below the condition.
-            out.push({t: 'line', pts: [[tAxis, my + th], [tAxis, end], [cx, end]], arrow: true, branch: `${b.id}:T`});
-            out.push({t: 'line', pts: [[eAxis, my + eh], [eAxis, end], [cx, end]], arrow: true, branch: `${b.id}:F`});
+            if (!endsInJump(b.then)) {
+                out.push({t: 'line', pts: [[tAxis, my + th], [tAxis, end], [cx, end]], arrow: true, branch: `${b.id}:T`});
+            }
+            if (!endsInJump(b.else)) {
+                out.push({t: 'line', pts: [[eAxis, my + eh], [eAxis, end], [cx, end]], arrow: true, branch: `${b.id}:F`});
+            }
             return m.h;
         }
         case 'switch': {
