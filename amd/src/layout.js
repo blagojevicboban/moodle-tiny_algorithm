@@ -261,6 +261,7 @@ const lineAfter = (prev, cx, cy, arrow) => {
  * @param {boolean} endArrow the last line ends in an arrow (a block follows)
  * @param {Object} ctx loop: jumps of the innermost loop, fn: early returns, tail: the function ends after this list,
  *     faded: the blocks can never run
+ * @param {boolean} [trail] draw the line below the last block (not when the list ends with a jump)
  * @returns {number}
  */
 const drawList = (out, list, cx, y, endArrow = false, ctx = {}, trail = true) => {
