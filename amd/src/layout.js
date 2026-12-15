@@ -188,7 +188,7 @@ function measureBlock(b) {
         case 'if': {
             const t = measureList(b.then);
             const e = measureList(b.else);
-            // Each branch leaves the condition with a short horizontal stub, also an empty one (else the line starts at the corner).
+            // Each branch leaves the condition with a short horizontal run, also an empty one (not from the corner).
             const dT = Math.max(t.r + G + 8, s.w / 2 + STUB);
             const dE = Math.max(e.l + G + 8, s.w / 2 + STUB);
             return {
