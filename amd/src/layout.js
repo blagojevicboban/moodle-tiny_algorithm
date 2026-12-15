@@ -31,6 +31,9 @@ const CHAR_W = 7.6;
 const BOX_H = 40;
 const DIAMOND_H = 56;
 const MARGIN = 24;
+// The shortest horizontal run of a branch of an If between the corner of the diamond and the line down.
+const STUB = 24;
+
 // Distance of the line of a jump (Break, Continue, an early Return) from what it passes.
 const JUMP = 14;
 
@@ -185,8 +188,9 @@ function measureBlock(b) {
         case 'if': {
             const t = measureList(b.then);
             const e = measureList(b.else);
-            const dT = Math.max(t.r + G + 8, s.w / 2);
-            const dE = Math.max(e.l + G + 8, s.w / 2);
+            // Each branch leaves the condition with a short horizontal stub, also an empty one (else the line starts at the corner).
+            const dT = Math.max(t.r + G + 8, s.w / 2 + STUB);
+            const dE = Math.max(e.l + G + 8, s.w / 2 + STUB);
             return {
                 l: Math.max(dT + t.l, s.w / 2),
                 r: Math.max(dE + e.r, s.w / 2),
