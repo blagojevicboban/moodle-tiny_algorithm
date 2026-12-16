@@ -376,6 +376,33 @@ export const countsText = (c, lang = null) => t('arraycounts', {compares: String
     reads: String(c.reads), writes: String(c.writes)}, lang);
 
 /**
+ * Mark a cell as read or written.
+ *
+ * @param {HTMLElement} cell the cell
+ * @param {string} hit 'r', 'w' or ''
+ */
+const markCell = (cell, hit) => {
+    cell.classList.toggle('tiny_algorithm-array-read', hit === 'r');
+    cell.classList.toggle('tiny_algorithm-array-written', hit === 'w');
+};
+
+/**
+ * Kind of access to an element in the last step.
+ *
+ * @param {Array} access elements read or written by the last block
+ * @param {number} i row or index
+ * @param {number} [j] column
+ * @return {string} 'w', 'r' or ''
+ */
+const hitIn = (access, i, j) => {
+    const found = access.filter((x) => x.i === i && (j === undefined || x.j === j));
+    if (found.some((x) => x.kind === 'w')) {
+        return 'w';
+    }
+    return found.length ? 'r' : '';
+};
+
+/**
  * A value as the panel shows it.
  *
  * @param {*} v
@@ -701,7 +728,13 @@ export class ArrayView {
             circle.setAttribute('cy', cy);
             circle.setAttribute('r', 13);
             circle.setAttribute('stroke', '#475569');
-            circle.setAttribute('fill', isVisited ? '#4ade80' : (hit ? '#fbbf24' : '#fff'));
+            let fillColour = '#fff';
+            if (isVisited) {
+                fillColour = '#4ade80';
+            } else if (hit) {
+                fillColour = '#fbbf24';
+            }
+            circle.setAttribute('fill', fillColour);
             const text = document.createElementNS(SVG, 'text');
             text.setAttribute('x', cx);
             text.setAttribute('y', cy + 4);
@@ -719,6 +752,60 @@ export class ArrayView {
     }
 
     /**
+     * Fill the table of a one-dimensional array of records.
+     *
+     * @param {Object} box the array box
+     * @param {Object} a array of the step
+     * @param {Array} access elements read or written by the last block
+     * @param {Array} pointers integer variables used as its index
+     */
+    fillRecords(box, a, access, pointers) {
+        a.value.forEach((x, i) => {
+            const row = box.cells[i];
+            (isRecord(x) ? x.values : []).forEach((v, k) => {
+                row.cells[k + 1].textContent = show(v);
+            });
+            markCell(row, hitIn(access, i));
+            const here = pointers.filter((p) => p.value === i).map((p) => p.name);
+            row.cells[0].textContent = here.length ? `${i} ←${here.join(',')}` : String(i);
+        });
+        box.text.textContent = t('arrayvalues', {name: a.name, values: a.value.map((x) => `(${show(x)})`).join(', ')},
+            this.lang);
+    }
+
+    /**
+     * Fill a matrix (heat map and graph view).
+     *
+     * @param {Object} box the array box
+     * @param {Object} a array of the step
+     * @param {Array} access elements read or written by the last block
+     * @param {Array} allArrays all arrays of the step
+     */
+    fillMatrix(box, a, access, allArrays) {
+        // A matrix of numbers is also a heat map: the larger a number, the darker its box.
+        const flat = a.value.flat().filter((x) => typeof x === 'number' && Number.isFinite(x));
+        const all = flat.length === a.value.flat().length && flat.length > 0;
+        const lo = all ? Math.min(...flat) : 0;
+        const hi = all ? Math.max(...flat) : 0;
+        let k = 0;
+        a.value.forEach((row, i) => row.forEach((x, j) => {
+            const c = box.cells[k++];
+            c.textContent = show(x);
+            for (let h = 0; h < 5; h++) {
+                c.classList.toggle(`tiny_algorithm-heat${h}`, all && heat(x, lo, hi) === h);
+            }
+            markCell(c, hitIn(access, i, j));
+        }));
+        const isGraph = Boolean(box.marker && box.marker.kind === 'graph') ||
+            (a.value.length === (a.value[0] ? a.value[0].length : 0) && /graph|adj/.test(a.name.toLowerCase()));
+        const visName = box.marker && box.marker.vars[0] ? box.marker.vars[0] : 'visited';
+        const visArr = allArrays.find((x) => x.dims === 1 && x.name.toLowerCase() === visName);
+        this.drawGraph(box, a, access, visArr ? visArr.value : null, isGraph);
+        box.text.textContent = t('arrayvalues', {name: a.name, values: a.value.map((r) => r.map(show).join(', '))
+            .join('; ')}, this.lang);
+    }
+
+    /**
      * Show the values of a step, the elements read and written, and the index variables.
      *
      * @param {Object} box
@@ -730,58 +817,17 @@ export class ArrayView {
      * @param {Array} [allArrays] all arrays of the step (for @graph visited lookup)
      */
     fill(box, a, access, pointers, range = null, ints = new Map(), allArrays = []) {
-        const mark = (cell, hit) => {
-            cell.classList.toggle('tiny_algorithm-array-read', hit === 'r');
-            cell.classList.toggle('tiny_algorithm-array-written', hit === 'w');
-        };
-        const hitAt = (i, j) => {
-            const found = access.filter((x) => x.i === i && (j === undefined || x.j === j));
-            if (found.some((x) => x.kind === 'w')) {
-                return 'w';
-            }
-            return found.length ? 'r' : '';
-        };
         const size = a.dims === 2 ? `${a.length} × ${a.value[0] ? a.value[0].length : 0}` : String(a.length);
         box.title.textContent = `${a.name}[${size}]`;
         box.note.textContent = a.length > a.value.length ? t('arraycut', {shown: String(a.value.length),
             length: String(a.length)}, this.lang) : '';
         box.note.hidden = !box.note.textContent;
         if (box.table) {
-            a.value.forEach((x, i) => {
-                const row = box.cells[i];
-                (isRecord(x) ? x.values : []).forEach((v, k) => {
-                    row.cells[k + 1].textContent = show(v);
-                });
-                mark(row, hitAt(i));
-                const here = pointers.filter((p) => p.value === i).map((p) => p.name);
-                row.cells[0].textContent = here.length ? `${i} ←${here.join(',')}` : String(i);
-            });
-            box.text.textContent = t('arrayvalues', {name: a.name, values: a.value.map((x) => `(${show(x)})`).join(', ')},
-                this.lang);
+            this.fillRecords(box, a, access, pointers);
             return;
         }
         if (a.dims === 2) {
-            // A matrix of numbers is also a heat map: the larger a number, the darker its box.
-            const flat = a.value.flat().filter((x) => typeof x === 'number' && Number.isFinite(x));
-            const all = flat.length === a.value.flat().length && flat.length > 0;
-            const lo = all ? Math.min(...flat) : 0;
-            const hi = all ? Math.max(...flat) : 0;
-            let k = 0;
-            a.value.forEach((row, i) => row.forEach((x, j) => {
-                const c = box.cells[k++];
-                c.textContent = show(x);
-                for (let h = 0; h < 5; h++) {
-                    c.classList.toggle(`tiny_algorithm-heat${h}`, all && heat(x, lo, hi) === h);
-                }
-                mark(c, hitAt(i, j));
-            }));
-            const isGraph = Boolean(box.marker && box.marker.kind === 'graph') ||
-                (a.value.length === (a.value[0] ? a.value[0].length : 0) && /graph|adj/.test(a.name.toLowerCase()));
-            const visName = box.marker && box.marker.vars[0] ? box.marker.vars[0] : 'visited';
-            const visArr = allArrays.find((x) => x.dims === 1 && x.name.toLowerCase() === visName);
-            this.drawGraph(box, a, access, visArr ? visArr.value : null, isGraph);
-            box.text.textContent = t('arrayvalues', {name: a.name, values: a.value.map((r) => r.map(show).join(', '))
-                .join('; ')}, this.lang);
+            this.fillMatrix(box, a, access, allArrays);
             return;
         }
         const numbers = a.value.every((x) => typeof x === 'number' && Number.isFinite(x));
@@ -802,7 +848,7 @@ export class ArrayView {
                 cell.bar.style.height = `${Math.max(0.15, (Math.abs(x) / span) * BAR_REM).toFixed(2)}rem`;
                 cell.classList.toggle('tiny_algorithm-array-negative', x < 0);
             }
-            mark(cell, hitAt(i));
+            markCell(cell, hitIn(access, i));
             cell.classList.toggle('tiny_algorithm-array-idle', Boolean(region) && (i < region.from || i > region.to));
             const here = pointers.filter((p) => p.value === i).map((p) => p.name);
             cell.pointer.textContent = here.length ? `↑${here.join(',')}` : '';

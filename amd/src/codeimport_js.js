@@ -89,7 +89,10 @@ export const jsToCFamily = (src) => {
         const inp = inpRe.exec(line);
         if (inp) {
             const declared = /^(?:let|const|var)\s+/.test(line);
-            const ty = inp[2] === 'parseFloat' ? 'double' : (inp[2] ? 'int' : 'string');
+            let ty = inp[2] ? 'int' : 'string';
+            if (inp[2] === 'parseFloat') {
+                ty = 'double';
+            }
             return declared ? `${indent}${ty} ${inp[1]};\n${indent}cin >> ${inp[1]};` : `${indent}cin >> ${inp[1]};`;
         }
         // Output: console.log(expr)

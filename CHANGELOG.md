@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.46.0 – 2026-12-16 (stable)
+
+- **Side-by-Side Race:** Compare plays both algorithms step by step on the same input (Play race, Pause, Next step, Reset, speed, a slider for the same number of steps) with counters of steps, decisions, writes and swaps.
+- **Data structure annotations:** `@stack`, `@queue`, `@heap`, `@tree` and `@graph` in a comment mark an array; an adjacency matrix marked `@graph adj visited` is drawn as a graph with the visited vertices.
+- **Test quality (mutation testing):** one expression at a time is changed and the editor reports how many of these small bugs the tests catch (score, surviving mutations).
+- **JavaScript import** in Code to diagram (auto-detected), a **Run the code** and an **Open in CodeLab** button in the code panel, **Save run as video (WebM)**, and structural solution clusters in the class analysis.
+- Lint: nested ternaries and the complexity of `ArrayView.fill` removed (strict CI).
+
 ## 2.45.0 – 2026-12-15 (stable)
 
 - **Arrays that grow, `Append(a, value)`:** a call block adds an element at the end of a one-dimensional array; a Declare block with the size 0 makes an empty one. The value gets the type of the array. Errors: not declared, not an array, a value that does not fit the type, the number of arguments; the limits of a Declare block apply (100000 elements, memory). The Python import reads `a = []` and `a.append(x)` (the element type comes from the appended values), and Generate Code writes `append`, `push`, `[] =`, `push_back`, `Arrays.copyOf`, `Array.Resize` and `SetLength` (C keeps the call). The PHP interpreter of qtype_algorithm does the same (parity tests).

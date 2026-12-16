@@ -214,7 +214,7 @@ export const recordExecutionWebm = async(program, {inputs = '', stepMs = 350, ma
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         await drawSvgOnCanvas(ctx, highlightSvg(baseSvg, frame.blockId), 12, 12, 616, 516);
         drawSidePanel(ctx, frame, 640, 320, 540);
-        await new Promise((r) => setTimeout(r, stepMs));
+        await new Promise((resolve) => setTimeout(resolve, stepMs));
     }
     recorder.stop();
     return done;
