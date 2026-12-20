@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
-import {explainFailure} from '../amd/src/divergence.js';
+import {explainFailure} from '../amd/src/divergence-lazy.js';
 
 const prog = (...body) => {
     const p = createProgram();

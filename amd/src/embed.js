@@ -24,7 +24,7 @@
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {dataAttribute, imageClass, runAttribute, runClass} from './common';
+import {dataAttribute, imageClass, runAttribute, runClass} from './common-lazy';
 import {decodeData, serialize} from './model';
 import {extractModel} from './render';
 

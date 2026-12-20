@@ -19,7 +19,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {importFprg, exportFprg} from '../amd/src/flowgorithm.js';
+import {importFprg, exportFprg} from '../amd/src/flowgorithm-lazy.js';
 import {runSync} from '../amd/src/interpreter.js';
 import {renderFunction} from '../amd/src/render.js';
 import {createBlock as B} from '../amd/src/model.js';
@@ -89,7 +89,7 @@ test('loop bodies are direct children (real Flowgorithm format) and survive a ro
 });
 
 test('long and multi-line comments are wrapped into several lines', async() => {
-    const {wrapText, layoutFunction} = await import('../amd/src/layout.js');
+    const {wrapText, layoutFunction} = await import('../amd/src/layout-lazy.js');
     const lines = wrapText('Kreirati niz od n elemenata Fibonacijevog niza (korisnik unosi n)\r\n0,1,1,2,3,5,8,13,21,34,55');
     assert.ok(lines.length >= 3, `expected wrapping, got ${JSON.stringify(lines)}`);
     assert.ok(lines.every((ln) => ln.length <= 44), JSON.stringify(lines));

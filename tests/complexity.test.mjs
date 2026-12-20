@@ -23,7 +23,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
 import {classify, countSteps, measure, parseSizes, sizeTargets} from '../amd/src/complexity.js';
-import {TEMPLATES} from '../amd/src/templates.js';
+import {TEMPLATES} from '../amd/src/templates-lazy.js';
 
 const build = (id) => TEMPLATES.find((t) => t.id === id).build();
 const sizes = [10, 20, 50, 100, 200];

@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
 import {runSync, recordTypes} from '../amd/src/interpreter.js';
 import {parseExpr} from '../amd/src/expr.js';
-import {fieldsText, parseFields, renameRecordType, usesRecords} from '../amd/src/records.js';
+import {fieldsText, parseFields, renameRecordType, usesRecords} from '../amd/src/records-lazy.js';
 
 const POINT = {name: 'Point', fields: [{name: 'x', type: 'Integer'}, {name: 'y', type: 'Real'}]};
 const STUDENT = {name: 'Student', fields: [{name: 'name', type: 'String'}, {name: 'avg', type: 'Real'}]};

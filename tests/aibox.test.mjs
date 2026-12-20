@@ -23,7 +23,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
-import {errorProblem, testProblem} from '../amd/src/aibox.js';
+import {errorProblem, testProblem} from '../amd/src/aibox-lazy.js';
 
 test('an error names the block where the algorithm stopped', () => {
     const p = createProgram();

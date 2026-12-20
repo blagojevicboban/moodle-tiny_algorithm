@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
-import {runSession} from '../amd/src/session.js';
+import {runSession} from '../amd/src/session-lazy.js';
 
 /**
  * A widget that records what it is told and answers inputs from a list; paused steps go on at once.
@@ -90,7 +90,7 @@ test('the call stack is sent with every step and an error names the block that w
 });
 
 test('the trace table shows the values after each step, and as CSV', async() => {
-    const {traceRows, traceCsv} = await import('../amd/src/trace.js');
+    const {traceRows, traceCsv} = await import('../amd/src/trace-lazy.js');
     const p = createProgram();
     p.functions[0].body = [B('declare', {name: 'n'}), B('input', {target: 'n'}), B('output', {expr: 'n * 2'})];
     const {ui, run, done} = fake(p, ['5']);
@@ -105,7 +105,7 @@ test('the trace table shows the values after each step, and as CSV', async() => 
 });
 
 test('warnings before a run: a function that may end without Return, blocks that never run', async() => {
-    const {checkProgram} = await import('../amd/src/session.js');
+    const {checkProgram} = await import('../amd/src/session-lazy.js');
     const p = createProgram();
     p.functions[0].body = [B('while', {cond: 'true', body: [B('break'), B('output', {expr: '1'})]})];
     p.functions.push({name: 'Half', params: [], returnType: 'Integer', body: [B('if', {cond: 'true',
@@ -117,7 +117,7 @@ test('warnings before a run: a function that may end without Return, blocks that
 });
 
 test('warning before a run: a variable declared twice (also a parameter declared again), once per name', async() => {
-    const {checkProgram} = await import('../amd/src/session.js');
+    const {checkProgram} = await import('../amd/src/session-lazy.js');
     const p = createProgram();
     p.functions[0].body = [B('declare', {name: 'a, b'}), B('declare', {name: 'c'}),
         B('if', {cond: 'true', then: [B('declare', {name: 'A'})], 'else': [B('declare', {name: 'a'})]}),
@@ -132,7 +132,7 @@ test('warning before a run: a variable declared twice (also a parameter declared
 });
 
 test('a step announces the variables it changed, at most three', async() => {
-    const {changedVars, MAX_CHANGED} = await import('../amd/src/session.js');
+    const {changedVars, MAX_CHANGED} = await import('../amd/src/session-lazy.js');
     const a = [{name: 'i', value: 1}, {name: 's', value: 0}, {name: 'a', value: [1, 2]}];
     assert.deepEqual(changedVars(null, a), []);
     assert.deepEqual(changedVars(a, a), []);

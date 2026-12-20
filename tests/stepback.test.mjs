@@ -22,8 +22,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
-import {runSession} from '../amd/src/session.js';
-import {replayTo} from '../amd/src/timeline.js';
+import {runSession} from '../amd/src/session-lazy.js';
+import {replayTo} from '../amd/src/timeline-lazy.js';
 
 /**
  * A widget that records what it shows; paused steps go on at once unless pauseAt is the step.

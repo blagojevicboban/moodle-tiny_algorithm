@@ -20,11 +20,11 @@
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {usesTurtle} from './turtle';
-import {usesFiles} from './files';
+import {usesTurtle} from './turtle-lazy';
+import {usesFiles} from './files-lazy';
 import {parseExpr, splitCaseValues} from './expr';
 import {t} from './strings';
-import {labelOf} from './layout';
+import {labelOf} from './layout-lazy';
 
 const BUILTIN_TYPES = {
     abs: 'Real', sqrt: 'Real', sin: 'Real', cos: 'Real', tan: 'Real', log: 'Real', exp: 'Real', pi: 'Real',

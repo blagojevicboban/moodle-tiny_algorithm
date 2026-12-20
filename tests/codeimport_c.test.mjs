@@ -21,10 +21,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {detectCodeLang, importCFamily} from '../amd/src/codeimport_c.js';
+import {detectCodeLang, importCFamily} from '../amd/src/codeimport_c-lazy.js';
 import {runSync} from '../amd/src/interpreter.js';
 import {generate} from '../amd/src/codegen.js';
-import {TEMPLATES} from '../amd/src/templates.js';
+import {TEMPLATES} from '../amd/src/templates-lazy.js';
 
 test('detectCodeLang distinguishes Python from C/C++/Java/C#', () => {
     assert.equal(detectCodeLang('n = int(input())\nfor i in range(n):\n    print(i)'), 'python');

@@ -24,7 +24,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B, findBlock} from '../amd/src/model.js';
 import {generateLines, languages} from '../amd/src/codegen.js';
-import {nextBlock} from '../amd/src/codeview.js';
+import {nextBlock} from '../amd/src/codeview-lazy.js';
 
 const program = () => {
     const p = createProgram();

@@ -23,8 +23,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBlock as B, createProgram} from '../amd/src/model.js';
-import {outlineItems} from '../amd/src/outline.js';
-import {OUTPUT_ANNOUNCED, outputAnnouncement} from '../amd/src/session.js';
+import {outlineItems} from '../amd/src/outline-lazy.js';
+import {OUTPUT_ANNOUNCED, outputAnnouncement} from '../amd/src/session-lazy.js';
 
 test('the outline has the functions, the blocks, and the Then and Else parts of an If', () => {
     const p = createProgram();

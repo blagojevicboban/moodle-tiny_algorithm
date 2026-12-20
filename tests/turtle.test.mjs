@@ -24,9 +24,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
 import {execute} from '../amd/src/interpreter.js';
-import {importFprg, exportFprg} from '../amd/src/flowgorithm.js';
+import {importFprg, exportFprg} from '../amd/src/flowgorithm-lazy.js';
 import {generate} from '../amd/src/codegen.js';
-import {PEN_COLORS, usesTurtle} from '../amd/src/turtle.js';
+import {PEN_COLORS, usesTurtle} from '../amd/src/turtle-lazy.js';
 import {renderProgram} from '../amd/src/render.js';
 import {STR} from '../amd/src/strings.js';
 

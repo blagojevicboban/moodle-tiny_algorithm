@@ -23,8 +23,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {importPython} from '../amd/src/codeimport.js';
-import {importCFamily} from '../amd/src/codeimport_c.js';
-import {importPseudocode} from '../amd/src/codeimport_pseudo.js';
+import {importCFamily} from '../amd/src/codeimport_c-lazy.js';
+import {importPseudocode} from '../amd/src/codeimport_pseudo-lazy.js';
 import {walk} from '../amd/src/model.js';
 import {runSync} from '../amd/src/interpreter.js';
 

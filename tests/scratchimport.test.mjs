@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import {importScratch, scratchToPseudo} from '../amd/src/scratchimport.js';
+import {importScratch, scratchToPseudo} from '../amd/src/scratchimport-lazy.js';
 import {runSync} from '../amd/src/interpreter.js';
 
 /** A project with one sprite whose blocks are given by id. */

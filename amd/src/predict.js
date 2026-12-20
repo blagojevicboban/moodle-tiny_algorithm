@@ -22,7 +22,7 @@
  */
 import {RANDOM_SEED, execute} from './interpreter';
 import {MAX_STEPS, parseInputs} from './tests';
-import {labelOf} from './layout';
+import {labelOf} from './layout-lazy';
 
 /** Most blocks listed for the teacher to choose from. */
 export const MAX_LISTED = 300;

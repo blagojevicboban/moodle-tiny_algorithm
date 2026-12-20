@@ -22,7 +22,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GAP, labelOf} from '../amd/src/layout.js';
+import {GAP, labelOf} from '../amd/src/layout-lazy.js';
 import {createBlock as B} from '../amd/src/model.js';
 
 test('an empty gap is drawn as a blank', () => {

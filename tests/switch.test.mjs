@@ -24,10 +24,10 @@ import assert from 'node:assert/strict';
 import {copyBlock, createBlock, createProgram} from '../amd/src/model.js';
 import {splitCaseValues} from '../amd/src/expr.js';
 import {execute, runSync} from '../amd/src/interpreter.js';
-import {layoutFunction} from '../amd/src/layout.js';
-import {outlineItems} from '../amd/src/outline.js';
-import {unsetReads} from '../amd/src/initcheck.js';
-import {exportFprg, importFprg} from '../amd/src/flowgorithm.js';
+import {layoutFunction} from '../amd/src/layout-lazy.js';
+import {outlineItems} from '../amd/src/outline-lazy.js';
+import {unsetReads} from '../amd/src/initcheck-lazy.js';
+import {exportFprg, importFprg} from '../amd/src/flowgorithm-lazy.js';
 import {generate, languages} from '../amd/src/codegen.js';
 
 const dayProgram = () => {

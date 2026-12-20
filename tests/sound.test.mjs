@@ -21,7 +21,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {STEP_TONE_DELAY, TONES, cueFor, playCue, setSound, soundOn} from '../amd/src/sound.js';
+import {STEP_TONE_DELAY, TONES, cueFor, playCue, setSound, soundOn} from '../amd/src/sound-lazy.js';
 
 test('cueFor: a step while stepping or running slowly, the end, an error; nothing else', () => {
     assert.equal(cueFor('paused', 3, 0), 'step');

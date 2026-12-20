@@ -24,8 +24,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram} from '../amd/src/model.js';
 import {execute, runSync} from '../amd/src/interpreter.js';
-import {CallTreeModel, MAX_NODES, layoutTree, memoSkips, usesCalls} from '../amd/src/calltree.js';
-import {TEMPLATES} from '../amd/src/templates.js';
+import {CallTreeModel, MAX_NODES, layoutTree, memoSkips, usesCalls} from '../amd/src/calltree-lazy.js';
+import {TEMPLATES} from '../amd/src/templates-lazy.js';
 
 const template = (id) => TEMPLATES.find((t) => t.id === id).build();
 

@@ -24,9 +24,9 @@
 import {RANDOM_SEED, execute} from './interpreter';
 import {decodeData, serialize} from './model';
 import {errorText, fill, t as tr} from './strings';
-import {aiBox, testProblem} from './aibox';
-import {blockLabel} from './session';
-import {explainFailure, varsText} from './divergence';
+import {aiBox, testProblem} from './aibox-lazy';
+import {blockLabel} from './session-lazy';
+import {explainFailure, varsText} from './divergence-lazy';
 
 /** Step limit for one test run, so that an endless loop fails the test instead of freezing the page. */
 export const MAX_STEPS = 200000;

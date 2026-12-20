@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
-import {compareRuns, frameAt, measureRun, outputAt} from '../amd/src/compare.js';
+import {compareRuns, frameAt, measureRun, outputAt} from '../amd/src/compare-lazy.js';
 
 const prog = (...body) => {
     const p = createProgram();

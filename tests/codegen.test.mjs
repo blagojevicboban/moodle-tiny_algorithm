@@ -17,7 +17,7 @@
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {TEMPLATES} from '../amd/src/templates.js';
+import {TEMPLATES} from '../amd/src/templates-lazy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';

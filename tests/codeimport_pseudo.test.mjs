@@ -21,7 +21,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {expr, importPseudocode, looksLikePseudo, pseudoToPython} from '../amd/src/codeimport_pseudo.js';
+import {expr, importPseudocode, looksLikePseudo, pseudoToPython} from '../amd/src/codeimport_pseudo-lazy.js';
 import {runSync} from '../amd/src/interpreter.js';
 
 const run = (code, inputs = []) => {

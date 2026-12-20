@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import {importDrawio, cellText} from '../amd/src/drawioimport.js';
+import {importDrawio, cellText} from '../amd/src/drawioimport-lazy.js';
 import {runSync} from '../amd/src/interpreter.js';
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');

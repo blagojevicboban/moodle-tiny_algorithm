@@ -25,7 +25,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyStrict, createBlock as B, createProgram} from '../amd/src/model.js';
 import {runSync} from '../amd/src/interpreter.js';
-import {unsetReads} from '../amd/src/initcheck.js';
+import {unsetReads} from '../amd/src/initcheck-lazy.js';
 import {generate} from '../amd/src/codegen.js';
 
 const prog = (...body) => {

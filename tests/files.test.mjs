@@ -24,9 +24,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
 import {execute, runSync} from '../amd/src/interpreter.js';
-import {importFprg, exportFprg} from '../amd/src/flowgorithm.js';
+import {importFprg, exportFprg} from '../amd/src/flowgorithm-lazy.js';
 import {generate} from '../amd/src/codegen.js';
-import {usesFiles} from '../amd/src/files.js';
+import {usesFiles} from '../amd/src/files-lazy.js';
 import {STR} from '../amd/src/strings.js';
 
 const doubler = () => {

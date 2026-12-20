@@ -21,7 +21,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {analysisCsv, heatLevel, percent} from '../amd/src/classanalysis.js';
+import {analysisCsv, heatLevel, percent} from '../amd/src/classanalysis-lazy.js';
 
 test('a block is shaded by the share of wrong answers that miss it', () => {
     assert.equal(heatLevel(0), 0);

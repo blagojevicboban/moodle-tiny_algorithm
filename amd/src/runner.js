@@ -20,30 +20,30 @@
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {runSession} from './session';
-import {openTrace} from './trace';
-import {attachNotes, notesList} from './notes';
-import {TurtleView, usesTurtle} from './turtle';
-import {FilesPanel, usesFiles} from './files';
-import {ArrayView, usesArrays} from './arrayview';
-import {CallTreeView, usesCalls} from './calltree';
-import {aiBox, errorProblem} from './aibox';
-import {markRun} from './runmarks';
+import {runSession} from './session-lazy';
+import {openTrace} from './trace-lazy';
+import {attachNotes, notesList} from './notes-lazy';
+import {TurtleView, usesTurtle} from './turtle-lazy';
+import {FilesPanel, usesFiles} from './files-lazy';
+import {ArrayView, usesArrays} from './arrayview-lazy';
+import {CallTreeView, usesCalls} from './calltree-lazy';
+import {aiBox, errorProblem} from './aibox-lazy';
+import {markRun} from './runmarks-lazy';
 import {renderProgram, showBranch} from './render';
 import {errorText, t as tr} from './strings';
-import {Zoom} from './zoom';
-import {Watch} from './watch';
+import {Zoom} from './zoom-lazy';
+import {Watch} from './watch-lazy';
 import {generate, languageLabels} from './codegen';
 import {pickLanguage, rememberLanguage} from './codelang';
-import {SELECTED, blockAt, markCode, nextBlock, revealNode, showCode} from './codeview';
-import {readLine} from './consoleinput';
-import {Timeline, replayTo} from './timeline';
+import {SELECTED, blockAt, markCode, nextBlock, revealNode, showCode} from './codeview-lazy';
+import {readLine} from './consoleinput-lazy';
+import {Timeline, replayTo} from './timeline-lazy';
 import {openComplexity, sizeTargets} from './complexity';
-import {openCompare} from './compare';
-import {TEMPLATES} from './templates';
+import {openCompare} from './compare-lazy';
+import {TEMPLATES} from './templates-lazy';
 import {applyStrict} from './model';
-import {openOutline} from './outline';
-import {cueFor, playCue, soundButton} from './sound';
+import {openOutline} from './outline-lazy';
+import {cueFor, playCue, soundButton} from './sound-lazy';
 
 const el = (tag, attrs = {}, ...kids) => {
     const e = document.createElement(tag);

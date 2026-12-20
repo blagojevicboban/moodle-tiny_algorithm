@@ -27,7 +27,7 @@ import {renderProgram} from './render';
 import {runTests} from './tests';
 import {AlgorithmRunner} from './runner';
 import {t} from './strings';
-import {drawAnalysis} from './classanalysis';
+import {drawAnalysis} from './classanalysis-lazy';
 
 /** Seconds between two refreshes while the class view is open. */
 export const REFRESH_SECONDS = 10;

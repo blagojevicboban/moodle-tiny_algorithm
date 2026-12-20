@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import {generate} from '../amd/src/codegen.js';
 import {importPython} from '../amd/src/codeimport.js';
 import {runSync} from '../amd/src/interpreter.js';
-import {TEMPLATES} from '../amd/src/templates.js';
+import {TEMPLATES} from '../amd/src/templates-lazy.js';
 
 const INPUTS = {swap: ['3', '9'], rectangle: ['2', '3.5'], max2: ['4', '7'], evenodd: ['7'], sum_n: ['10'], factorial: ['6'],
     gcd: ['48', '18'], linear_search: ['23'], bubble_sort: [], selection_sort: [], binary_search: ['27'],

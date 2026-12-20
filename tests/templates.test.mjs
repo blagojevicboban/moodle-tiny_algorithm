@@ -21,7 +21,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TEMPLATES} from '../amd/src/templates.js';
+import {TEMPLATES} from '../amd/src/templates-lazy.js';
 
 test('templates list contains all 22 standard templates across expected categories', () => {
     assert.equal(TEMPLATES.length, 22);

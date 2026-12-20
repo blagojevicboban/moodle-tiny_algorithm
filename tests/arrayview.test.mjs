@@ -25,8 +25,8 @@ import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
 import {execute, runSync, ARRAY_VIEW_ITEMS} from '../amd/src/interpreter.js';
 import {countsText, findSwap, heat, indexNames, isRecord, rangeAt, rangeMarkers, swapIn, usesArrays}
-    from '../amd/src/arrayview.js';
-import {TEMPLATES} from '../amd/src/templates.js';
+    from '../amd/src/arrayview-lazy.js';
+import {TEMPLATES} from '../amd/src/templates-lazy.js';
 
 /**
  * All events of a run (inputs answered from a list).
@@ -216,7 +216,7 @@ test('in the steps of bubble sort swapIn finds every swap the interpreter counts
 });
 
 test('an array is drawn first as a stack, a queue or a tree by its name', async() => {
-    const {guessShape} = await import('../amd/src/arrayview.js');
+    const {guessShape} = await import('../amd/src/arrayview-lazy.js');
     assert.equal(guessShape('stack'), 'stack');
     assert.equal(guessShape('myStk'), 'stack');
     assert.equal(guessShape('queue'), 'queue');
@@ -225,7 +225,7 @@ test('an array is drawn first as a stack, a queue or a tree by its name', async(
 });
 
 test('the part of a stack or a queue that holds elements comes from its index variables', async() => {
-    const {activeRegion} = await import('../amd/src/arrayview.js');
+    const {activeRegion} = await import('../amd/src/arrayview-lazy.js');
     const ints = (o) => new Map(Object.entries(o).map(([k, value]) => [k, {value}]));
     assert.deepEqual(activeRegion('stack', ints({top: 2}), 8), {from: 0, to: 2});
     assert.deepEqual(activeRegion('stack', ints({top: -1}), 8), {from: 0, to: -1});
@@ -238,7 +238,7 @@ test('the part of a stack or a queue that holds elements comes from its index va
 });
 
 test('the nodes of a heap in an array are laid out level by level with their parents', async() => {
-    const {treeLayout, MAX_TREE} = await import('../amd/src/arrayview.js');
+    const {treeLayout, MAX_TREE} = await import('../amd/src/arrayview-lazy.js');
     const nodes = treeLayout(7);
     assert.deepEqual(nodes.map((n) => n.y), [0, 1, 1, 2, 2, 2, 2]);
     assert.deepEqual(nodes.map((n) => n.parent), [null, 0, 0, 1, 1, 2, 2]);
@@ -261,7 +261,7 @@ test('the stack, queue and heap examples run and leave the structures in the exp
 });
 
 test('shapeMarkers parses @stack, @queue, @heap and @graph annotations and graphLayout places vertices', async() => {
-    const {shapeMarkers, graphLayout, activeRegion, MAX_GRAPH} = await import('../amd/src/arrayview.js');
+    const {shapeMarkers, graphLayout, activeRegion, MAX_GRAPH} = await import('../amd/src/arrayview-lazy.js');
     const p = createProgram();
     p.functions[0].body = [
         B('comment', {text: '@stack s vrh'}),

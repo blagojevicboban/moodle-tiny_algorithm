@@ -19,7 +19,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {layoutFunction} from '../amd/src/layout.js';
+import {layoutFunction} from '../amd/src/layout-lazy.js';
 import {renderFunction} from '../amd/src/render.js';
 import {createProgram, createBlock, createBlock as B} from '../amd/src/model.js';
 

@@ -21,7 +21,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FUNCTIONS, OPERATORS, evaluate} from '../amd/src/help.js';
+import {FUNCTIONS, OPERATORS, evaluate} from '../amd/src/help-lazy.js';
 import {STR} from '../amd/src/strings.js';
 
 test('every example of the help runs, and the fixed ones give these values', () => {

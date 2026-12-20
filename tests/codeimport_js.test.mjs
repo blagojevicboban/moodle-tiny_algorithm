@@ -21,7 +21,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {importJavaScript, looksLikeJS} from '../amd/src/codeimport_js.js';
+import {importJavaScript, looksLikeJS} from '../amd/src/codeimport_js-lazy.js';
 import {runSync} from '../amd/src/interpreter.js';
 
 test('looksLikeJS detects JavaScript code', () => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.46.1 - 2026-12-20
+
+- Faster pages on the whole site: the internal modules of the editor are no longer part of the JavaScript that Moodle loads on every page (first.js). They are loaded only when needed.
+
 ## 2.46.0 – 2026-12-16 (stable)
 
 - **Side-by-Side Race:** Compare plays both algorithms step by step on the same input (Play race, Pause, Next step, Reset, speed, a slider for the same number of steps) with counters of steps, decisions, writes and swaps.

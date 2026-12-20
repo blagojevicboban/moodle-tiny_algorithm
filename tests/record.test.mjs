@@ -22,7 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProgram, createBlock as B} from '../amd/src/model.js';
-import {collectFrames, highlightSvg} from '../amd/src/record.js';
+import {collectFrames, highlightSvg} from '../amd/src/record-lazy.js';
 
 test('collectFrames records steps, outputs and numeric arrays up to maxFrames', () => {
     const p = createProgram();
