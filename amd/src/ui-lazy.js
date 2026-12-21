@@ -33,9 +33,10 @@ import {
 } from './common-lazy';
 import {AlgorithmEditor} from './editor';
 import {embedAttributes, imageClasses, restoreAttributes} from './embed';
+import {MAX_GAPS, buildExercise, exerciseClasses, exerciseOf} from './exercise-lazy';
 import {load as loadStrings} from './langstrings';
 import {createProgram, deserialize, serialize, walk} from './model';
-import {extractModel} from './render';
+import {extractModel, renderProgram} from './render';
 import {TestsPanel, deserializeTests, serializeTests} from './tests';
 import {openMutationReport} from './mutate';
 
@@ -157,7 +158,8 @@ const imageSource = async(editor, svg, name) => {
  * text (since 2.0; images written by 1.x also carry the data-algorithm attributes, which are still read).
  *
  * @param {TinyMCE} editor
- * @param {object} o see imageAttributes, and o.svg, the diagram of o.program
+ * @param {object} o see imageAttributes, o.svg, the diagram of o.program, and o.exercise, a Parsons or fill-the-gaps
+ *     exercise (tiny_algorithm/exercise) or null
  * @returns {Promise<string>}
  */
 const imageHtml = async(editor, o) => {
@@ -170,7 +172,8 @@ const imageHtml = async(editor, o) => {
     }));
     const alt = await getString('imagealt', component, {name: o.program.name || '', functions: o.program.functions.length,
         blocks});
-    return `<img src="${escapeAttr(src)}" class="${imageClasses(attrs)}" alt="${escapeAttr(alt)}" ` +
+    const classes = [imageClasses(attrs), ...exerciseClasses(o.exercise)].join(' ');
+    return `<img src="${escapeAttr(src)}" class="${classes}" alt="${escapeAttr(alt)}" ` +
         `width="${m[1]}" height="${m[2]}">`;
 };
 
@@ -212,25 +215,87 @@ const addMaximize = (modal, s, editors) => {
     header.insertBefore(button, close);
 };
 
+/**
+ * The exercise controls of the footer, filled from the image that is edited.
+ *
+ * @param {HTMLElement} root the dialog
+ * @param {function(string): HTMLElement} box the control of an action
+ * @param {?HTMLImageElement} existing
+ * @returns {{saved: ?Object, kind: HTMLSelectElement, exercise: function(): ?Object, show: function()}} show() hides the
+ *     controls the chosen kind does not have
+ */
+const exerciseControls = (root, box, existing) => {
+    const saved = existing ? exerciseOf(existing.classList) : null;
+    const kind = box('exercise');
+    kind.value = saved ? saved.kind : '';
+    const gapsCount = box('gapscount');
+    gapsCount.value = (saved && saved.gaps) || 2;
+    const orderCheck = box('ordercheck');
+    orderCheck.checked = Boolean(saved && saved.check);
+    const exercise = () => (kind.value ? {kind: kind.value, gaps: Number(gapsCount.value) || 1, check: orderCheck.checked}
+        : null);
+    const show = () => {
+        root.querySelector('[data-for="gaps"]').hidden = kind.value !== 'gaps';
+        root.querySelector('[data-for="parsons"]').hidden = kind.value !== 'parsons';
+        root.querySelector('[data-for="exercise"]').hidden = !kind.value;
+    };
+    return {saved, kind, exercise, show};
+};
+
+/**
+ * The image of an exercise: the picture of the page shows the exercise, never the solution (each reader gets their own
+ * order or gaps).
+ *
+ * @param {Object} solution
+ * @param {Object} exercise
+ * @param {Array} tests
+ * @param {Object} flags
+ * @returns {Object} see imageHtml
+ */
+const exerciseImage = (solution, exercise, tests, flags) => {
+    const preview = buildExercise(solution, exercise, 1);
+    return {program: preview, svg: renderProgram(preview), solution, tests, flags, exercise};
+};
+
+/**
+ * The algorithm image the cursor is on, with its attributes read back.
+ *
+ * @param {TinyMCE} editor
+ * @returns {Promise<?HTMLImageElement>} a copy of the image, null when there is none
+ */
+const selectedAlgorithm = async(editor) => {
+    const selected = editor.selection.getNode();
+    const data = (img) => /^data:image\/svg\+xml/.test(img.getAttribute('src') || '');
+    if (!selected || selected.nodeName !== 'IMG' || !(selected.hasAttribute(dataAttribute) ||
+            selected.classList.contains(imageClass) || data(selected))) {
+        return null;
+    }
+    const existing = selected.cloneNode();
+    return (await restoreAttributes(existing)) || data(existing) ? existing : null;
+};
+
 export const openEditor = async(editor) => {
     await loadStrings();
-    const selected = editor.selection.getNode();
-    let existing = selected && selected.nodeName === 'IMG' && (selected.hasAttribute(dataAttribute) ||
-        selected.classList.contains(imageClass) || /^data:image\/svg\+xml/.test(selected.getAttribute('src') || ''))
-        ? selected.cloneNode() : null;
-    if (existing && !(await restoreAttributes(existing)) && !/^data:image\/svg\+xml/.test(existing.getAttribute('src') || '')) {
-        existing = null;
-    }
+    const existing = await selectedAlgorithm(editor);
     const shown = existing ? loadModel(existing) : null;
     const savedSolution = existing ? loadSolution(existing) : null;
     const lang = document.documentElement.lang;
 
     const keys = ['dialogtitle', 'insert', 'cancel', 'interactive', 'showcode', 'showwatch', 'editable', 'allowsolution',
         'tabsolution', 'tabtemplate', 'tabtests', 'separatetemplate', 'copyfromsolution', 'emptytemplate', 'onlyeditable',
-        'discard', 'discardquestion', 'discardtitle', 'solutioninpage', 'ui_fullscreen', 'ui_exitfullscreen'];
+        'discard', 'discardquestion', 'discardtitle', 'solutioninpage', 'ui_fullscreen', 'ui_exitfullscreen', 'exercise',
+        'exercisenone', 'exerciseparsons', 'exercisegaps', 'exercisegapscount', 'exercisecheck', 'exercisenote'];
     const s = Object.fromEntries((await getStrings(keys.map((key) => ({key, component})))).map((v, i) => [keys[i], v]));
     const check = (action, label, cls = 'mb-0 mr-3') =>
         `<label class="${cls}"><input type="checkbox" data-action="${action}"> ${label}</label>`;
+    const exerciseBar = '<div class="tiny_algorithm-footer-exercise w-100 mt-1">' +
+        `<label class="mb-0 mr-2">${s.exercise} <select data-action="exercise" class="custom-select custom-select-sm w-auto">` +
+        `<option value="">${s.exercisenone}</option><option value="parsons">${s.exerciseparsons}</option>` +
+        `<option value="gaps">${s.exercisegaps}</option></select></label>` +
+        `<label class="mb-0 mr-2" data-for="gaps">${s.exercisegapscount} <input type="number" data-action="gapscount" ` +
+        `class="form-control form-control-sm d-inline-block w-auto" min="1" max="${MAX_GAPS}" value="2"></label>` +
+        `<label class="mb-0" data-for="parsons"><input type="checkbox" data-action="ordercheck"> ${s.exercisecheck}</label>` +
+        `<small class="form-text text-muted d-block" data-for="exercise">${s.exercisenote}</small></div>`;
     const tab = (name, label, active = false) => '<li class="nav-item">' +
         `<button type="button" class="nav-link${active ? ' active' : ''}" data-tab="${name}" aria-selected="${active}">` +
         `${label}</button></li>`;
@@ -250,7 +315,8 @@ export const openEditor = async(editor) => {
             `<div data-pane="tests" hidden><p class="tiny_algorithm-pane-note">${s.onlyeditable}</p></div>`,
         footer: '<div class="tiny_algorithm-footer-options mr-auto">' + check('interactive', s.interactive) +
             check('showcode', s.showcode) +
-            check('showwatch', s.showwatch) + check('editable', s.editable) + check('allowsolution', s.allowsolution) + '</div>' +
+            check('showwatch', s.showwatch) + check('editable', s.editable) + check('allowsolution', s.allowsolution) +
+            exerciseBar + '</div>' +
             `<button type="button" class="btn btn-primary" data-action="insert">${s.insert}</button>` +
             `<button type="button" class="btn btn-secondary" data-action="cancel">${s.cancel}</button>`,
         large: true,
@@ -271,8 +337,10 @@ export const openEditor = async(editor) => {
     editable.checked = Boolean(existing && existing.getAttribute(editAttribute) === '1');
     const allowSolution = box('allowsolution');
     allowSolution.checked = Boolean(existing && existing.getAttribute(showSolutionAttribute) === '1');
+    const {saved, kind, exercise, show: showExercise} = exerciseControls(root, box, existing);
     const separate = box('separatetemplate');
-    separate.checked = Boolean(savedSolution);
+    // The starting algorithm of an exercise is made from the solution, not drawn by the teacher.
+    separate.checked = Boolean(savedSolution) && !saved;
 
     const codeConfig = getCodeConfig(editor);
     const widget = new AlgorithmEditor(pane('solution'), {program: savedSolution || shown, lang, chooseLanguage: true,
@@ -308,11 +376,19 @@ export const openEditor = async(editor) => {
         }
     };
     const update = () => {
+        const made = Boolean(kind.value);
+        if (made) {
+            editable.checked = true;
+            separate.checked = false;
+        }
+        editable.disabled = made;
+        separate.disabled = made;
+        showExercise();
         interactive.disabled = editable.checked;
         if (editable.checked) {
             interactive.checked = true;
         }
-        allowSolution.disabled = !editable.checked || !separate.checked;
+        allowSolution.disabled = !editable.checked || !(separate.checked || made);
         root.querySelectorAll('.tiny_algorithm-pane-note').forEach((n) => {
             n.hidden = editable.checked;
         });
@@ -326,14 +402,14 @@ export const openEditor = async(editor) => {
         }
     };
     root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
-    [editable, separate].forEach((b) => b.addEventListener('change', update));
+    [editable, separate, kind].forEach((b) => b.addEventListener('change', update));
     box('copyfromsolution').addEventListener('click', () => ensureTemplate().setProgram(widget.getProgram()));
     box('emptytemplate').addEventListener('click', () => ensureTemplate().setProgram(createProgram(widget.getProgram().name)));
     update();
 
     // Closing the dialog with changes that are not inserted asks first (Cancel, the X, Escape, a click outside).
     const state = () => JSON.stringify([widget.getProgram(), tests.tests,
-        [interactive, showCode, showWatch, editable, allowSolution, separate].map((b) => b.checked)]);
+        [interactive, showCode, showWatch, editable, allowSolution, separate].map((b) => b.checked), exercise()]);
     const start = state();
     const changed = () => state() !== start || Boolean(template && JSON.stringify(template.getProgram()) !== templateStart);
     const close = async() => {
@@ -379,12 +455,17 @@ export const openEditor = async(editor) => {
                 showTab('tests');
                 return;
             }
-            const starter = separate.checked ? ensureTemplate() : null;
-            if (starter) {
-                starter.stop();
+            const made = exercise();
+            if (made) {
+                image = exerciseImage(solution, made, tests.tests, flags);
+            } else {
+                const starter = separate.checked ? ensureTemplate() : null;
+                if (starter) {
+                    starter.stop();
+                }
+                image = {program: starter ? starter.getProgram() : solution, svg: (starter || widget).getSvg(),
+                    solution: starter ? solution : null, tests: tests.tests, flags};
             }
-            image = {program: starter ? starter.getProgram() : solution, svg: (starter || widget).getSvg(),
-                solution: starter ? solution : null, tests: tests.tests, flags};
         } else {
             image = {program: solution, svg: widget.getSvg(), flags};
         }

@@ -29,6 +29,8 @@ import {TestsPanel} from './tests';
 import {cloneProgram, deserialize, serialize} from './model';
 import {t as tr} from './strings';
 import {openClassView} from './classview';
+import {showToast} from './dialog';
+import {checkOrder} from './order-lazy';
 
 /** Milliseconds a change waits before the copy is sent to the teacher (the class view). */
 const SHARE_DELAY = 1500;
@@ -80,22 +82,29 @@ export class AlgorithmWorkspace {
      * @param {Function} [opts.loadClass] the copies of the class for the teacher: (key) => Promise of the copies
      * @param {Function} [opts.loadMine] the student's own copy on the server: (key) => Promise of {program (JSON or ''),
      *     timemodified (seconds)}
+     * @param {{kind: string, check: boolean}} [opts.exercise] a Parsons or fill-the-gaps exercise (tiny_algorithm/exercise);
+     *     the starter is then the reader's own arrangement or gaps, and the editor is open from the start
+     * @param {string} [opts.key] what tells the exercise apart when the starter differs from reader to reader
      */
     constructor(host, {starter, solution = null, tests = [], showCode = true, showWatch = true, showSolution = false,
-            lang = null, scope = '', codeConfig = {}, share = null, loadClass = null, loadMine = null}) {
+            lang = null, scope = '', codeConfig = {}, share = null, loadClass = null, loadMine = null, exercise = null,
+            key = null}) {
         this.starter = starter;
         this.solution = solution;
         this.tests = tests;
         this.opts = {lang, showCode, showWatch, fullscreen: false, codeConfig};
         this.lang = lang;
         // The exercise: its starting algorithm and its tests (a changed exercise is a new one).
-        this.workKey = `w${hash(serialize(starter) + JSON.stringify(tests))}`;
-        this.storageKey = `tiny_algorithm_work_${scope}_${this.workKey.slice(1)}`;
+        this.exercise = exercise;
+        this.workKey = `w${hash((key === null ? serialize(starter) : key) + JSON.stringify(tests))}`;
+        // Readers who share a browser keep their own arrangement of an exercise.
+        const own = key === null ? '' : `_${hash(serialize(starter))}`;
+        this.storageKey = `tiny_algorithm_work_${scope}_${this.workKey.slice(1)}${own}`;
         this.share = share;
         this.loadClass = loadClass;
         this.loadMine = loadMine;
         this.work = this.load() || cloneProgram(starter);
-        this.editing = false;
+        this.editing = Boolean(exercise);
         this.following = null;
         this.remote = {text: '', position: ''};
         this.liveCallback = null;
@@ -131,7 +140,8 @@ export class AlgorithmWorkspace {
         } catch (e) {
             program = null;
         }
-        if (!program || !Array.isArray(program.functions) || this.editing || serialize(program) === serialize(this.work)) {
+        if (!program || !Array.isArray(program.functions) || (this.editing && !this.exercise) ||
+                serialize(program) === serialize(this.work)) {
             return false;
         }
         const time = Number(mine.timemodified) * 1000;
@@ -204,6 +214,13 @@ export class AlgorithmWorkspace {
         this.note = el('span', {'class': 'tiny_algorithm-ws-note', role: 'status', hidden: true});
         this.bar = el('div', {'class': 'tiny_algorithm-ws-bar'}, this.btnEdit, this.btnReset, this.btnFull, this.badge,
             this.note);
+        if (this.exercise) {
+            this.btnEdit.hidden = true;
+            if (this.exercise.check && this.solution) {
+                this.btnCheck = btn('checkorder', () => this.checkOrder());
+                this.bar.prepend(this.btnCheck);
+            }
+        }
         this.body = el('div', {'class': 'tiny_algorithm-ws-body'});
         this.root = el('div', {'class': 'tiny_algorithm-workspace', onkeydown: (e) => {
             if (e.key === 'Escape' && this.root.classList.contains('tiny_algorithm-fullscreen') && !document.fullscreenElement) {
@@ -249,7 +266,7 @@ export class AlgorithmWorkspace {
         this.body.replaceChildren();
         if (this.editing) {
             this.view = new AlgorithmEditor(this.body, {program: cloneProgram(this.work), lang: this.lang,
-                codeConfig: this.opts.codeConfig, onChange: (program) => this.save(program)});
+                codeConfig: this.opts.codeConfig, onChange: (program) => this.save(program), ...this.editorMode()});
         } else {
             const host = el('div');
             this.body.append(host);
@@ -260,6 +277,29 @@ export class AlgorithmWorkspace {
         this.btnEdit.setAttribute('aria-pressed', this.editing ? 'true' : 'false');
         this.updateModified();
         this.notifyLive();
+    }
+
+    /** @returns {Object} what the editor of an exercise allows (nothing more for an ordinary one) */
+    editorMode() {
+        if (!this.exercise) {
+            return {};
+        }
+        return {parsons: this.exercise.kind === 'parsons', gaps: this.exercise.kind === 'gaps', fileTools: false};
+    }
+
+    /** Check order of a Parsons exercise: the blocks that are not in their place are marked until the next drawing. */
+    checkOrder() {
+        const result = checkOrder(this.current(), this.solution);
+        this.body.querySelectorAll('.tiny_algorithm-misplaced').forEach((n) => n.classList.remove('tiny_algorithm-misplaced'));
+        result.wrong.forEach((id) => {
+            const node = this.body.querySelector(`.tiny_algorithm-node[data-id="${CSS.escape(id)}"]`);
+            if (node) {
+                node.classList.add('tiny_algorithm-misplaced');
+            }
+        });
+        showToast(this.root, result.wrong.length || result.placed < result.total
+            ? tr('orderresult', {placed: String(result.placed), total: String(result.total)}, this.lang)
+            : this.t('orderdone'));
     }
 
     /**
@@ -339,8 +379,8 @@ export class AlgorithmWorkspace {
             this.testsPanel?.markStale();
         } else {
             this.work = own.own;
-            this.editing = false;
         }
+        this.editing = Boolean(this.exercise);
         this.mount();
     }
 
@@ -351,6 +391,9 @@ export class AlgorithmWorkspace {
      */
     setLocked(on) {
         this.btnEdit.disabled = on;
+        if (this.btnCheck) {
+            this.btnCheck.disabled = on;
+        }
         if (this.btnSolution) {
             this.btnSolution.disabled = on;
         }

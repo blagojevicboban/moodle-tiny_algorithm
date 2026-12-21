@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.47.0 - 2026-12-22 (stable)
+
+- **Parsons and fill-the-gaps exercises on a page:** the dialog has the choice *Exercise*. A Parsons problem gives the reader the blocks of the solution to put in order, with an optional *Check order* button; *Fill the gaps* empties 1 to 10 expressions. Each reader gets their own order or gaps, made from the solution with the same generator as qtype_algorithm, and the picture of the page never shows the solution. The solution stays in the page, so this is for practice; graded work belongs in the question type. Needs filter_algorithm 2.23.0.
+
 ## 2.46.1 - 2026-12-20
 
 - Faster pages on the whole site: the internal modules of the editor are no longer part of the JavaScript that Moodle loads on every page (first.js). They are loaded only when needed.
