@@ -2470,3 +2470,15 @@ html.tiny_algorithm-noscroll body {
     line-height: 1.1;
     margin-top: .1rem;
 }
+
+.tiny_algorithm-exercise-item {
+    display: block;
+    margin-bottom: .25rem;
+}
+
+.tiny_algorithm-exercise-preview {
+    display: block;
+    max-width: 100%;
+    margin: 0 auto;
+    border: 1px solid #d1d5db;
+}

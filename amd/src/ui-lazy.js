@@ -33,7 +33,10 @@ import {
 } from './common-lazy';
 import {AlgorithmEditor} from './editor';
 import {embedAttributes, imageClasses, restoreAttributes} from './embed';
-import {MAX_GAPS, buildExercise, exerciseClasses, exerciseOf} from './exercise-lazy';
+import {openExerciseDialog} from './exercisedialog-lazy';
+import {
+    MAX_GAPS, buildExercise, exerciseAttribute, exerciseClasses, exerciseOf, parseChoices, stringifyChoices,
+} from './exercise-lazy';
 import {load as loadStrings} from './langstrings';
 import {createProgram, deserialize, serialize, walk} from './model';
 import {extractModel, renderProgram} from './render';
@@ -89,10 +92,14 @@ const loadSolution = (img) => {
  * @param {Object} [o.solution] teacher's solution, when students start from a separate template
  * @param {Array} [o.tests] tests with expected outputs
  * @param {object} o.flags interactive, showCode, showWatch, editable, showSolution
+ * @param {string} [o.choices] what the teacher chose for an exercise (tiny_algorithm/exercise)
  * @returns {Object<string, string>}
  */
-const imageAttributes = ({program, solution = null, tests = [], flags}) => {
+const imageAttributes = ({program, solution = null, tests = [], flags, choices = ''}) => {
     const attrs = {[dataAttribute]: serialize(program)};
+    if (choices) {
+        attrs[exerciseAttribute] = choices;
+    }
     if (flags.interactive || flags.editable) {
         attrs[runAttribute] = '1';
     }
@@ -225,21 +232,34 @@ const addMaximize = (modal, s, editors) => {
  *     controls the chosen kind does not have
  */
 const exerciseControls = (root, box, existing) => {
-    const saved = existing ? exerciseOf(existing.classList) : null;
+    const marks = existing ? exerciseOf(existing.classList) : null;
+    const saved = marks ? {...marks, ...parseChoices(existing.getAttribute(exerciseAttribute))} : null;
+    // What the dialog "Make an exercise" chose; the footer changes only the kind, the number of gaps and Check order.
+    let chosen = saved ? {distractors: saved.distractors, fields: saved.fields} : {distractors: [], fields: []};
     const kind = box('exercise');
     kind.value = saved ? saved.kind : '';
     const gapsCount = box('gapscount');
     gapsCount.value = (saved && saved.gaps) || 2;
     const orderCheck = box('ordercheck');
     orderCheck.checked = Boolean(saved && saved.check);
-    const exercise = () => (kind.value ? {kind: kind.value, gaps: Number(gapsCount.value) || 1, check: orderCheck.checked}
-        : null);
+    const exercise = () => (kind.value ? {kind: kind.value, gaps: Number(gapsCount.value) || 1, check: orderCheck.checked,
+        ...chosen} : null);
+    const set = (made) => {
+        kind.value = made.kind;
+        gapsCount.value = made.gaps || 2;
+        orderCheck.checked = made.check;
+        chosen = {distractors: made.distractors, fields: made.fields};
+    };
+    // Another number of gaps: the fields chosen before are not the exercise any more.
+    gapsCount.addEventListener('change', () => {
+        chosen.fields = [];
+    });
     const show = () => {
         root.querySelector('[data-for="gaps"]').hidden = kind.value !== 'gaps';
         root.querySelector('[data-for="parsons"]').hidden = kind.value !== 'parsons';
         root.querySelector('[data-for="exercise"]').hidden = !kind.value;
     };
-    return {saved, kind, exercise, show};
+    return {saved, kind, exercise, set, show};
 };
 
 /**
@@ -254,7 +274,9 @@ const exerciseControls = (root, box, existing) => {
  */
 const exerciseImage = (solution, exercise, tests, flags) => {
     const preview = buildExercise(solution, exercise, 1);
-    return {program: preview, svg: renderProgram(preview), solution, tests, flags, exercise};
+    const choices = stringifyChoices(exercise.kind === 'parsons' ? {distractors: exercise.distractors}
+        : {fields: exercise.fields});
+    return {program: preview, svg: renderProgram(preview), solution, tests, flags, exercise, choices};
 };
 
 /**
@@ -295,7 +317,7 @@ export const openEditor = async(editor) => {
         `<label class="mb-0 mr-2" data-for="gaps">${s.exercisegapscount} <input type="number" data-action="gapscount" ` +
         `class="form-control form-control-sm d-inline-block w-auto" min="1" max="${MAX_GAPS}" value="2"></label>` +
         `<label class="mb-0" data-for="parsons"><input type="checkbox" data-action="ordercheck"> ${s.exercisecheck}</label>` +
-        `<small class="form-text text-muted d-block" data-for="exercise">${s.exercisenote}</small></div>`;
+        `<div data-for="exercise"><small class="form-text text-muted">${s.exercisenote}</small></div></div>`;
     const tab = (name, label, active = false) => '<li class="nav-item">' +
         `<button type="button" class="nav-link${active ? ' active' : ''}" data-tab="${name}" aria-selected="${active}">` +
         `${label}</button></li>`;
@@ -337,14 +359,18 @@ export const openEditor = async(editor) => {
     editable.checked = Boolean(existing && existing.getAttribute(editAttribute) === '1');
     const allowSolution = box('allowsolution');
     allowSolution.checked = Boolean(existing && existing.getAttribute(showSolutionAttribute) === '1');
-    const {saved, kind, exercise, show: showExercise} = exerciseControls(root, box, existing);
+    const {saved, kind, exercise, set: setExercise, show: showExercise} = exerciseControls(root, box, existing);
     const separate = box('separatetemplate');
     // The starting algorithm of an exercise is made from the solution, not drawn by the teacher.
     separate.checked = Boolean(savedSolution) && !saved;
 
     const codeConfig = getCodeConfig(editor);
     const widget = new AlgorithmEditor(pane('solution'), {program: savedSolution || shown, lang, chooseLanguage: true,
-        codeConfig});
+        codeConfig, onMakeExercise: () => openExerciseDialog(widget.root, widget.getProgram(), exercise(), (made) => {
+            setExercise(made);
+            box('exercise').dispatchEvent(new Event('change'));
+            box('insert').click();
+        })});
     let template = null;
     let templateStart = null;
     addMaximize(modal, s, () => [widget, template]);

@@ -27,6 +27,9 @@ const GAPS = 'algorithm-gaps-';
 const ORDERCHECK = 'algorithm-ordercheck';
 
 export const MAX_GAPS = 10;
+export const MAX_DISTRACTORS = 5;
+// The attribute of the image with what the teacher chose: the wrong blocks and the fields that are emptied.
+export const exerciseAttribute = 'data-algorithm-exercise';
 
 // Keys of a block that hold other blocks.
 const CHILDREN = ['then', 'else', 'body', 'default'];
@@ -138,14 +141,16 @@ const flatten = (list, out) => {
  *
  * @param {Object} solution
  * @param {number} seed
+ * @param {Array<{fn: number, block: Object}>} [extra] wrong blocks, each for the function with that index
  * @returns {Object} program
  */
-export const buildParsons = (solution, seed) => {
+export const buildParsons = (solution, seed, extra = []) => {
     const model = clone(solution);
     const next = random(seed);
-    model.functions.forEach((f) => {
+    model.functions.forEach((f, k) => {
         const flat = [];
         flatten(f.body || [], flat);
+        extra.filter((e) => e.fn === k).forEach((e) => flat.push(clone(e.block)));
         f.body = shuffle(flat, next);
     });
     // The task is to arrange the blocks, not to read a fixed language.
@@ -172,20 +177,36 @@ const collect = (list, out) => {
 };
 
 /**
+ * The fields of an algorithm that can become gaps, in the order of the diagram.
+ *
+ * @param {Object} program
+ * @returns {Array<{id: string, field: string, text: string}>}
+ */
+export const gapCandidates = (program) => {
+    const out = [];
+    program.functions.forEach((f) => collect(f.body || [], out));
+    return out.map(([block, field]) => ({id: String(block.id || ''), field, text: String(block[field])}));
+};
+
+/**
  * The starting algorithm of a fill-the-gaps exercise: some expressions of the solution are emptied.
  *
  * @param {Object} solution
  * @param {number} count number of gaps
  * @param {number} seed
+ * @param {Array<[string, string]>} [fields] the [block id, field] the teacher chose; then the seed and count are not used
  * @returns {Object} program
  */
-export const buildGaps = (solution, count, seed) => {
+export const buildGaps = (solution, count, seed, fields = []) => {
     const model = clone(solution);
     const candidates = [];
     model.functions.forEach((f) => collect(f.body || [], candidates));
-    const order = shuffle(candidates.map((c, i) => i), random(seed));
-    order.slice(0, Math.max(1, Math.min(MAX_GAPS, count))).forEach((i) => {
-        const [block, field] = candidates[i];
+    let chosen = candidates.filter(([block, field]) => fields.some(([id, name]) => id === block.id && name === field));
+    if (!chosen.length) {
+        const order = shuffle(candidates.map((c, i) => i), random(seed));
+        chosen = order.slice(0, Math.max(1, Math.min(MAX_GAPS, count))).map((i) => candidates[i]);
+    }
+    chosen.forEach(([block, field]) => {
         block[field] = '';
         block.gaps = [...new Set([...(block.gaps || []), field])];
     });
@@ -194,12 +215,44 @@ export const buildGaps = (solution, count, seed) => {
 };
 
 /**
+ * The teacher's choices stored with an image.
+ *
+ * @param {?string} text the value of the attribute
+ * @returns {{distractors: Array<{fn: number, block: Object}>, fields: Array<[string, string]>}}
+ */
+export const parseChoices = (text) => {
+    let data = null;
+    try {
+        data = JSON.parse(text || 'null');
+    } catch (e) {
+        data = null;
+    }
+    const distractors = data && Array.isArray(data.distractors) ? data.distractors : [];
+    const fields = data && Array.isArray(data.fields) ? data.fields : [];
+    return {
+        distractors: distractors.filter((d) => d && d.block && typeof d.block.type === 'string').slice(0, MAX_DISTRACTORS),
+        fields: fields.filter((f) => Array.isArray(f) && f.length === 2).slice(0, MAX_GAPS),
+    };
+};
+
+/**
+ * The value of the attribute, '' when the teacher chose nothing.
+ *
+ * @param {?{distractors: (Array|undefined), fields: (Array|undefined)}} choices
+ * @returns {string}
+ */
+export const stringifyChoices = (choices) => {
+    const own = Object.fromEntries(Object.entries(choices || {}).filter(([, list]) => Array.isArray(list) && list.length));
+    return Object.keys(own).length ? JSON.stringify(own) : '';
+};
+
+/**
  * The starting algorithm of an exercise.
  *
  * @param {Object} solution
- * @param {{kind: string, gaps: number}} exercise
+ * @param {{kind: string, gaps: number, distractors: (Array|undefined), fields: (Array|undefined)}} exercise
  * @param {number} seed
  * @returns {Object} program
  */
 export const buildExercise = (solution, exercise, seed) => (exercise.kind === 'parsons'
-    ? buildParsons(solution, seed) : buildGaps(solution, exercise.gaps, seed));
+    ? buildParsons(solution, seed, exercise.distractors) : buildGaps(solution, exercise.gaps, seed, exercise.fields));

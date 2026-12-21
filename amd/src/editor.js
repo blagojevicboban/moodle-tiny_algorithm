@@ -131,6 +131,20 @@ const WIDE = 1400;
 // Time (ms) a finger rests on a block before its menu opens.
 const LONG_PRESS = 600;
 
+/**
+ * The number of blocks of all functions of an algorithm.
+ *
+ * @param {Object} program
+ * @returns {number}
+ */
+const countBlocks = (program) => {
+    let count = 0;
+    program.functions.forEach((f) => walk(f.body, () => {
+        count++;
+    }));
+    return count;
+};
+
 export class AlgorithmEditor {
     /**
      * @param {HTMLElement} container element that receives the editor
@@ -147,9 +161,13 @@ export class AlgorithmEditor {
      * @param {boolean} [options.gaps] a fill-the-gaps problem: only the emptied fields of the blocks (block.gaps) are typed
      * @param {boolean} [options.lockTools] the teacher's editor of a starting template: blocks can be locked and unlocked and
      *     nothing is protected; otherwise a locked block (block.locked) cannot be changed, moved or deleted
+     * @param {Function|null} [options.onMakeExercise] the File menu offers to make an exercise from the algorithm
      */
     constructor(container, {program = null, lang = null, onChange = null, showCode = true, fileTools = true,
-            chooseLanguage = false, codeConfig = {}, parsons = false, gaps = false, lockTools = false} = {}) {
+            chooseLanguage = false, codeConfig = {}, parsons = false, gaps = false, lockTools = false,
+            onMakeExercise = null} = {}) {
+        // TinyMCE only: the File menu gets "Make an exercise".
+        this.onMakeExercise = onMakeExercise;
         this.lang = lang;
         this.lockTools = lockTools;
         // A Parsons problem (qtype_algorithm): the blocks are given; they can only be moved, nested and deleted.
@@ -1827,6 +1845,12 @@ export class AlgorithmEditor {
             item('exportwebm', () => this.exportVideo()),
             item('printpage', () => this.printPage()),
             el('hr', {'class': 'dropdown-divider'})] : [];
+        if (this.onMakeExercise) {
+            const make = item('makeexercise', () => this.onMakeExercise());
+            // An exercise of one or two blocks has nothing to arrange.
+            make.disabled = countBlocks(this.program) < 3;
+            files.push(make, el('hr', {'class': 'dropdown-divider'}));
+        }
         this.fileMenu = el('div', {'class': 'tiny_algorithm-filemenu', role: 'menu', onkeydown: (ev) => {
             const items = [...this.fileMenu.querySelectorAll('[role="menuitem"]')];
             const at = items.indexOf(document.activeElement);
