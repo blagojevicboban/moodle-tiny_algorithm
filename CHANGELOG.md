@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.49.1 - 2026-12-27 (stable)
+
+- **New icon:** the button in the editor and the plugin icon show a flowchart with a large decision diamond, easier to tell apart at small sizes. It follows the text colour, so it works in dark themes too.
+
 ## 2.49.0 - 2026-12-27 (stable)
 
 - **Faster page loads (lazy code generation):** language metadata and pseudo-code are now in `codegenmeta.js` (5 KB), while full code generation (split into `codegen.js` and `codegen_typed.js` for VB, Go, Rust and Kotlin) loads only when the Code panel is opened in a programming language.

@@ -37,8 +37,10 @@ export const imageClass = `${component}-image`;
 export const runClass = `${component}-run`;
 export const iconSvg =
     '<svg width="24" height="24" viewBox="0 0 24 24">' +
-    '<rect x="8" y="2" width="8" height="4" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
-    '<path d="M12 6v3M12 15v3" stroke="currentColor" stroke-width="1.5"/>' +
-    '<path d="M12 9l4 3-4 3-4-3z" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
-    '<rect x="8" y="18" width="8" height="4" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
+    '<rect x="8" y="1.5" width="8" height="3.6" rx="1.8" fill="currentColor"/>' +
+    '<path d="M12 5v2M5.5 11.5h-2V17M18.5 11.5h2V17" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M12 6.5l7 5-7 5-7-5z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/>' +
+    '<rect x="1" y="17" width="6" height="4.5" rx="1" fill="currentColor"/>' +
+    '<rect x="17" y="17" width="6" height="4.5" rx="1" fill="currentColor"/>' +
     '</svg>';
