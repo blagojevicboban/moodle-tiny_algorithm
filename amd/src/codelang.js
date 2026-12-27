@@ -25,7 +25,7 @@
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {languages} from './codegen';
+import {languages} from './codegenmeta';
 
 const KEY = 'tiny_algorithm_codelang';
 

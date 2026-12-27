@@ -2482,3 +2482,75 @@ html.tiny_algorithm-noscroll body {
     margin: 0 auto;
     border: 1px solid #d1d5db;
 }
+
+/* Dark theme support for Bootstrap 5.3 ([data-bs-theme="dark"]) and dark Moodle themes (.theme-dark). */
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-canvas,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-viewer .tiny_algorithm-view-svg,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-turtle-svg,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-array-box,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-filemenu,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-dialog,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-template-item,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-class-tab.active,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-calltree-close {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-color: #334155;
+}
+
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-props,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-pane,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-viewer .tiny_algorithm-code,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-calltree-inspector,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-files pre,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-tests .tiny_algorithm-test-out,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-cmp-racebox {
+    background: #0f172a;
+    color: #e2e8f0;
+    border-color: #334155;
+}
+
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-array:not(.tiny_algorithm-array-bars) .tiny_algorithm-array-value {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-color: #475569;
+}
+
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-toolbar .tiny_algorithm-sep {
+    background: #475569;
+}
+
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-viewer
+.tiny_algorithm-view-bar .tiny_algorithm-toggle[aria-pressed="false"] {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-color: #475569;
+}
+
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-viewer .tiny_algorithm-noteslist {
+    background: #292524;
+    color: #fef3c7;
+    border-color: #78350f;
+}
+
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-cmp-racemeta,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-class-note,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-ana-note,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-ana-times,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-array-counts,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-class-time {
+    color: #cbd5e1;
+}
+
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-edge > path:not(.tiny_algorithm-arrow) {
+    stroke: #94a3b8;
+}
+
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-edge > .tiny_algorithm-arrow,
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-edge > text {
+    fill: #cbd5e1;
+}
+
+:is([data-bs-theme="dark"], .theme-dark) .tiny_algorithm-exercise-preview {
+    border-color: #475569;
+}

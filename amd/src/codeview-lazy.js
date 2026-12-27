@@ -21,22 +21,33 @@
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {generateLines} from './codegen';
+import {generatePseudo} from './codegenmeta';
 
 const LINE = 'tiny_algorithm-codeline';
 const CURRENT = 'tiny_algorithm-codeline-current';
 export const SELECTED = 'tiny_algorithm-codeline-selected';
+let codegenPromise = null;
 
 /**
- * Show the code of the program in a pre element, one element per line.
+ * Lazily load the full code generator module on first use.
+ *
+ * @returns {Promise<Object>}
+ */
+const loadCodegen = () => {
+    if (!codegenPromise) {
+        codegenPromise = import('./codegen');
+    }
+    return codegenPromise;
+};
+
+/**
+ * Render generated lines into a pre element, one span per line.
  *
  * @param {HTMLElement} pre the code panel
- * @param {string} lang language of the code
- * @param {Object} program the algorithm
- * @returns {string} the code as text (for Copy and Download)
+ * @param {{text: string, owners: Array}} generated
+ * @returns {string}
  */
-export const showCode = (pre, lang, program) => {
-    const {text, owners} = generateLines(lang, program);
+const paintLines = (pre, {text, owners}) => {
     pre.replaceChildren(...text.replace(/\n$/, '').split('\n').map((line, i) => {
         const span = document.createElement('span');
         span.className = LINE;
@@ -48,6 +59,22 @@ export const showCode = (pre, lang, program) => {
         return span;
     }));
     return text;
+};
+
+/**
+ * Show the code of the program in a pre element, loading the full code generator lazily for programming languages.
+ *
+ * @param {HTMLElement} pre the code panel
+ * @param {string} lang language of the code
+ * @param {Object} program the algorithm
+ * @returns {Promise<string>} the code as text (for Copy and Download)
+ */
+export const showCode = async(pre, lang, program) => {
+    if (lang === 'pseudo') {
+        return paintLines(pre, generatePseudo(program));
+    }
+    const {generateLines} = await loadCodegen();
+    return paintLines(pre, generateLines(lang, program));
 };
 
 /**

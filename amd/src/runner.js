@@ -33,7 +33,7 @@ import {renderProgram, showBranch} from './render';
 import {errorText, t as tr} from './strings';
 import {Zoom} from './zoom-lazy';
 import {Watch} from './watch-lazy';
-import {generate, languageLabels} from './codegen';
+import {pseudoText, languageLabels} from './codegenmeta';
 import {pickLanguage, rememberLanguage} from './codelang';
 import {SELECTED, blockAt, markCode, nextBlock, revealNode, showCode} from './codeview-lazy';
 import {readLine} from './consoleinput-lazy';
@@ -186,7 +186,7 @@ export class AlgorithmRunner {
         this.svgHost.querySelectorAll('title').forEach((n) => n.remove());
         // The algorithm as text, for screen readers and for printing.
         const description = el('details', {'class': 'tiny_algorithm-textdesc'}, el('summary', {}, this.t('textdescription')),
-            el('pre', {}, generate('pseudo', this.program)));
+            el('pre', {}, pseudoText(this.program)));
         this.root = el('div', {'class': 'tiny_algorithm-viewer'}, main, this.announcer);
         attachNotes(this.svgHost, this.root);
         // All the comments at once (numbered in the diagram), only when some block has one.
@@ -511,15 +511,23 @@ export class AlgorithmRunner {
         if (this.openCodeLabBtn) {
             this.openCodeLabBtn.hidden = this.codeLang === 'pseudo';
         }
-        try {
-            this.codeText = showCode(this.codeEl, this.codeLang, this.program);
-        } catch (err) {
+        const seq = (this.codeRenderSeq || 0) + 1;
+        this.codeRenderSeq = seq;
+        showCode(this.codeEl, this.codeLang, this.program).then((text) => {
+            if (this.codeRenderSeq !== seq) {
+                return null;
+            }
+            this.codeText = text;
+            markCode(this.codeEl, this.selected, SELECTED, false);
+            markRun(null, this.codeEl, this.breakpoints, this.errorId);
+            return null;
+        }).catch((err) => {
+            if (this.codeRenderSeq !== seq) {
+                return;
+            }
             this.codeText = `// ${errorText(err)}`;
             this.codeEl.textContent = this.codeText;
-            return;
-        }
-        markCode(this.codeEl, this.selected, SELECTED, false);
-        markRun(null, this.codeEl, this.breakpoints, this.errorId);
+        });
     }
 
     /**

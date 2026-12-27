@@ -43,7 +43,7 @@ import {attachNotes} from './notes-lazy';
 import {cueFor, playCue, soundButton} from './sound-lazy';
 import {markRun} from './runmarks-lazy';
 import {checkExpr} from './expr';
-import {isMatrix, languageLabels, extensionOf} from './codegen';
+import {isMatrix, languageLabels, extensionOf} from './codegenmeta';
 import {pickLanguage, rememberLanguage} from './codelang';
 import {SELECTED, blockAt, markCode, nextBlock, revealNode, showCode} from './codeview-lazy';
 import {TEMPLATES} from './templates-lazy';
@@ -543,15 +543,23 @@ export class AlgorithmEditor {
         if (!this.showCode || (this.root && this.root.classList.contains('tiny_algorithm-hide-code'))) {
             return;
         }
-        try {
-            this.codeText = showCode(this.codeEl, this.codeLang, this.program);
-        } catch (e) {
+        const seq = (this.codeRenderSeq || 0) + 1;
+        this.codeRenderSeq = seq;
+        showCode(this.codeEl, this.codeLang, this.program).then((text) => {
+            if (this.codeRenderSeq !== seq) {
+                return null;
+            }
+            this.codeText = text;
+            // A line clicked in the code stays where it is.
+            markCode(this.codeEl, this.selected, SELECTED, !this.fromCode);
+            return null;
+        }).catch((e) => {
+            if (this.codeRenderSeq !== seq) {
+                return;
+            }
             this.codeText = `// ${errorText(e)}`;
             this.codeEl.textContent = this.codeText;
-            return;
-        }
-        // A line clicked in the code stays where it is.
-        markCode(this.codeEl, this.selected, SELECTED, !this.fromCode);
+        });
     }
 
     /**

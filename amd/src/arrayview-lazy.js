@@ -547,18 +547,27 @@ export class ArrayView {
             box.row = box.table;
         } else if (a.dims === 2) {
             box.grid = el('div', 'tiny_algorithm-array-grid');
+            box.grid.setAttribute('role', 'grid');
+            box.grid.setAttribute('aria-label', a.name);
             const cols = a.value[0] ? a.value[0].length : 0;
             box.grid.style.gridTemplateColumns = `repeat(${cols}, minmax(1.6rem, auto))`;
-            a.value.forEach((row) => row.forEach(() => {
-                const c = el('div', 'tiny_algorithm-array-box');
-                box.grid.append(c);
-                box.cells.push(c);
+            a.value.forEach((row, r) => row.forEach((val, c) => {
+                const cell = el('div', 'tiny_algorithm-array-box');
+                cell.setAttribute('role', 'gridcell');
+                cell.setAttribute('aria-label', `${a.name}[${r}][${c}]`);
+                box.grid.append(cell);
+                box.cells.push(cell);
             }));
+            this.wireCellKeys(box.grid, box.cells, cols);
             box.root.append(box.grid);
         } else {
             box.row = el('div', 'tiny_algorithm-array-row');
+            box.row.setAttribute('role', 'list');
+            box.row.setAttribute('aria-label', a.name);
             a.value.forEach((x, i) => {
                 const cell = el('div', 'tiny_algorithm-array-cell');
+                cell.setAttribute('role', 'listitem');
+                cell.setAttribute('aria-label', `${a.name}[${i}]`);
                 cell.value = el('span', 'tiny_algorithm-array-value');
                 cell.bar = el('div', 'tiny_algorithm-array-bar');
                 cell.index = el('span', 'tiny_algorithm-array-index', String(i));
@@ -567,14 +576,52 @@ export class ArrayView {
                 box.row.append(cell);
                 box.cells.push(cell);
             });
+            this.wireCellKeys(box.row, box.cells, 0);
             box.root.append(box.row);
         }
         box.root.append(box.note);
-        // The drawing is for the eyes; a screen reader gets the values as text.
-        (box.row || box.grid).setAttribute('aria-hidden', 'true');
         box.text = el('span', 'sr-only visually-hidden');
         box.root.append(box.text);
         return box;
+    }
+
+    /**
+     * Roving-tabindex keyboard navigation for 1D array cells or 2D matrix cells.
+     *
+     * @param {HTMLElement} container
+     * @param {HTMLElement[]} cells
+     * @param {number} cols number of columns (0 for 1D arrays)
+     */
+    wireCellKeys(container, cells, cols) {
+        if (!cells.length) {
+            return;
+        }
+        cells.forEach((c, i) => c.setAttribute('tabindex', i === 0 ? '0' : '-1'));
+        const focusAt = (idx) => {
+            if (idx < 0 || idx >= cells.length) {
+                return;
+            }
+            cells.forEach((c, i) => c.setAttribute('tabindex', i === idx ? '0' : '-1'));
+            cells[idx].focus();
+        };
+        container.addEventListener('keydown', (e) => {
+            const cur = cells.indexOf(document.activeElement);
+            if (cur < 0) {
+                return;
+            }
+            const moves = {
+                ArrowLeft: cur - 1,
+                ArrowRight: cur + 1,
+                ArrowUp: cols ? cur - cols : cur - 1,
+                ArrowDown: cols ? cur + cols : cur + 1,
+                Home: 0,
+                End: cells.length - 1,
+            };
+            if (Object.hasOwn(moves, e.key)) {
+                e.preventDefault();
+                focusAt(moves[e.key]);
+            }
+        });
     }
 
     /**

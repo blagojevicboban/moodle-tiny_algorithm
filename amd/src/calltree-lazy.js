@@ -332,9 +332,10 @@ export class CallTreeView {
      * @param {Object} item laid-out node
      * @param {Set<Object>} onPath active call stack nodes
      * @param {?Object} current currently running node
+     * @param {Object} nav keyboard navigation context ({nodes, index, byNode})
      * @returns {SVGGElement}
      */
-    nodeElement(item, onPath, current) {
+    nodeElement(item, onPath, current, nav) {
         const n = item.node;
         const classes = ['tiny_algorithm-calltree-node'];
         if (n === current) {
@@ -381,9 +382,47 @@ export class CallTreeView {
             } else if (e.key === 'Escape' && this.selected) {
                 e.preventDefault();
                 this.select(null);
+            } else {
+                const target = this.keyTarget(e.key, item, nav);
+                const elTarget = target ? nav.byNode.get(target) : null;
+                if (elTarget) {
+                    e.preventDefault();
+                    elTarget.focus();
+                }
             }
         });
         return g;
+    }
+
+    /**
+     * Next call node to focus for an arrow/Home/End key.
+     *
+     * @param {string} key keyboard key
+     * @param {Object} item laid-out node
+     * @param {Object} nav navigation context ({nodes, index})
+     * @returns {?Object}
+     */
+    keyTarget(key, item, nav) {
+        const n = item.node;
+        if (key === 'ArrowUp') {
+            return item.parent ? item.parent.node : null;
+        }
+        if (key === 'ArrowDown') {
+            return n.children.length ? n.children[0] : null;
+        }
+        if (key === 'ArrowLeft') {
+            return nav.index > 0 ? nav.nodes[nav.index - 1].node : null;
+        }
+        if (key === 'ArrowRight') {
+            return nav.index + 1 < nav.nodes.length ? nav.nodes[nav.index + 1].node : null;
+        }
+        if (key === 'Home') {
+            return nav.nodes.length ? nav.nodes[0].node : null;
+        }
+        if (key === 'End') {
+            return nav.nodes.length ? nav.nodes[nav.nodes.length - 1].node : null;
+        }
+        return null;
     }
 
     /** Draw the tree as it is now (on a step and at the end of the run). */
@@ -413,11 +452,14 @@ export class CallTreeView {
                     'class': 'tiny_algorithm-calltree-edge'}));
             }
         });
-        nodes.forEach((item) => {
+        const byNode = new Map();
+        nodes.forEach((item, index) => {
             if (item.node === current) {
                 currentItem = item;
             }
-            pic.append(this.nodeElement(item, onPath, current));
+            const g = this.nodeElement(item, onPath, current, {nodes, index, byNode});
+            byNode.set(item.node, g);
+            pic.append(g);
         });
         this.scroller.replaceChildren(pic);
         this.drawInspector();
