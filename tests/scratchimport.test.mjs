@@ -118,6 +118,29 @@ test('a .sb3 zip (deflated project.json) is read', async() => {
     assert.equal(runSync(r.program, [], {seed: 1}).toString().trim(), 'hello');
 });
 
+test('VS Code .sb3 ask-prompt pattern ("n?" + set n to answer) collapses to clean read without extra prompt', async() => {
+    const blocks = {
+        hat: {opcode: 'event_whenflagclicked', next: 'ask', topLevel: true, inputs: {}, fields: {}},
+        ask: {opcode: 'sensing_askandwait', next: 'setn', inputs: {QUESTION: str('n?')}, fields: {}},
+        setn: {opcode: 'data_setvariableto', next: 'say', inputs: {VALUE: [3, 'ans', num(0)]}, fields: {VARIABLE: ['n', 'v1']}},
+        ans: {opcode: 'sensing_answer', inputs: {}, fields: {}},
+        say: {opcode: 'looks_say', inputs: {MESSAGE: [3, 'dbl', num(0)]}, fields: {}},
+        dbl: {opcode: 'operator_multiply', inputs: {NUM1: vr('n'), NUM2: num(2)}, fields: {}},
+    };
+    const out = await run(project(blocks, {v1: ['n', 0]}), ['7']);
+    assert.equal(out.trim(), '14');
+});
+
+test('variable type inference uses initial values from project.json (string, real)', () => {
+    const blocks = {
+        hat: {opcode: 'event_whenflagclicked', next: 'say', topLevel: true, inputs: {}, fields: {}},
+        say: {opcode: 'looks_say', inputs: {MESSAGE: vr('msg')}, fields: {}},
+    };
+    const {code} = scratchToPseudo(JSON.parse(project(blocks, {v1: ['msg', 'hello'], v2: ['ratio', '3.5']})));
+    assert.match(code, /string msg/);
+    assert.match(code, /real ratio/);
+});
+
 test('a project with no script is refused', async() => {
     await assert.rejects(() => importScratch(project({})));
     await assert.rejects(() => importScratch('not json'));

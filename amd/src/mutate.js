@@ -151,8 +151,13 @@ export const mutateExpression = (src, field = '') => {
     return out;
 };
 
+/** Special field markers for structural mutations (shared with qtype_algorithm\local\findbug). */
+export const SWAP_BRANCHES_FIELD = '__swap_branches__';
+export const REMOVE_BLOCK_FIELD = '__remove__';
+const REMOVABLE_TYPES = new Set(['assign', 'output', 'call', 'break', 'continue']);
+
 /**
- * Every mutation of an algorithm, in the order of the diagram.
+ * Every mutation of an algorithm (expression and structural), in the order of the diagram.
  *
  * @param {Object} program algorithm
  * @returns {Array<{block: string, field: string, before: string, after: string, kind: string}>}
@@ -171,8 +176,31 @@ export const mutations = (program) => {
                 }
             });
         });
+        if (b.type === 'if' && b.then && b.then.length && b.else && b.else.length && out.length < MAX_MUTATIONS) {
+            out.push({block: b.id, field: SWAP_BRANCHES_FIELD, before: 'then / else', after: 'else / then', kind: 'branch'});
+        }
+        if (REMOVABLE_TYPES.has(b.type) && out.length < MAX_MUTATIONS) {
+            out.push({block: b.id, field: REMOVE_BLOCK_FIELD, before: b.type, after: '(removed)', kind: 'remove'});
+        }
     }));
     return out;
+};
+
+/**
+ * Remove a block by id from a list of blocks (recursing into child lists).
+ *
+ * @param {Array} list
+ * @param {string} id
+ * @returns {boolean}
+ */
+const removeBlockById = (list, id) => {
+    const idx = list.findIndex((b) => b.id === id);
+    if (idx >= 0) {
+        list.splice(idx, 1);
+        return true;
+    }
+    return list.some((b) => ['then', 'else', 'body', 'default'].some((k) => Array.isArray(b[k]) && removeBlockById(b[k], id)) ||
+        (b.cases || []).some((c) => Array.isArray(c.body) && removeBlockById(c.body, id)));
 };
 
 /**
@@ -185,9 +213,19 @@ export const mutations = (program) => {
  */
 export const withFields = (program, blockId, fields) => {
     const copy = cloneProgram(program);
+    if (Object.hasOwn(fields || {}, REMOVE_BLOCK_FIELD)) {
+        const removed = (copy.functions || []).some((f) => removeBlockById(f.body || [], blockId));
+        return removed ? copy : null;
+    }
     const found = findBlock(copy, blockId);
     if (!found) {
         return null;
+    }
+    if (Object.hasOwn(fields || {}, SWAP_BRANCHES_FIELD) && found.block.type === 'if') {
+        const tmp = found.block.then;
+        found.block.then = found.block.else;
+        found.block.else = tmp;
+        return copy;
     }
     (MUTABLE_FIELDS[found.block.type] || []).forEach((field) => {
         if (Object.hasOwn(fields || {}, field)) {

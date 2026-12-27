@@ -95,3 +95,23 @@ test('mutationReport separates killed and survived mutations and computes score'
     assert.ok(rStrong.killed.length >= rWeak.killed.length);
     assert.ok(rStrong.score >= rWeak.score);
 });
+
+test('structural mutations include swapping if/else branches and removing statements', () => {
+    const p = createProgram();
+    const cond = B('if', {
+        cond: 'x > 0',
+        then: [B('output', {expr: '"pos"', newline: true})],
+        'else': [B('output', {expr: '"nonpos"', newline: true})],
+    });
+    p.functions[0].body = [B('declare', {name: 'x', vartype: 'Integer'}), B('input', {target: 'x'}), cond];
+    const list = mutations(p);
+    const swap = list.find((m) => m.block === cond.id && m.kind === 'branch');
+    const rem = list.find((m) => m.kind === 'remove');
+    assert.ok(swap, 'expected a branch-swap mutation');
+    assert.ok(rem, 'expected a statement-removal mutation');
+    const swapped = withFields(p, swap.block, {[swap.field]: swap.after});
+    assert.equal(swapped.functions[0].body[2].then[0].expr, '"nonpos"');
+    assert.equal(swapped.functions[0].body[2].else[0].expr, '"pos"');
+    const removed = withFields(p, rem.block, {[rem.field]: rem.after});
+    assert.ok(removed);
+});

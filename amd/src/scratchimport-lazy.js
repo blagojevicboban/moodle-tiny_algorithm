@@ -94,9 +94,10 @@ const ident = (text) => {
  * Project to pseudocode.
  *
  * @param {Object} project the content of project.json
+ * @param {{skipPrompts?: boolean}} [opts] import options
  * @returns {{code: string, warnings: string[]}}
  */
-export const scratchToPseudo = (project) => {
+export const scratchToPseudo = (project, opts = {}) => {
     const targets = (project && project.targets) || [];
     const stage = targets.find((tg) => tg.isStage);
     const hasFlag = (tg) => Object.values(tg.blocks || {}).some((b) => b.opcode === 'event_whenflagclicked');
@@ -109,7 +110,15 @@ export const scratchToPseudo = (project) => {
     const warnings = [];
     const blocks = target.blocks;
     const assigned = new Map();
-    const vars = new Set(Object.values({...(stage ? stage.variables : {}), ...target.variables}).map((v) => ident(v[0])));
+    const initialVals = new Map();
+    const rawVars = {...(stage ? stage.variables : {}), ...target.variables};
+    const vars = new Set(Object.values(rawVars).map((v) => {
+        const name = ident(v[0]);
+        if (v.length > 1) {
+            initialVals.set(name, v[1]);
+        }
+        return name;
+    }));
     const loops = new Set();
     let depth = 0;
     let usesAnswer = false;
@@ -189,8 +198,8 @@ export const scratchToPseudo = (project) => {
     const body = (id) => {
         let cur = id;
         while (cur && blocks[cur]) {
-            statement(blocks[cur]);
-            cur = blocks[cur].next;
+            const next = statement(blocks[cur]);
+            cur = next !== undefined ? next : blocks[cur].next;
         }
     };
     const substack = (b, name) => {
@@ -223,11 +232,25 @@ export const scratchToPseudo = (project) => {
         'looks_thinkforsecs': SAY,
         'sensing_askandwait': (b) => {
             const q = ex(b.inputs.QUESTION);
-            if (/^"./.test(q)) {
+            const nextBlock = b.next ? blocks[b.next] : null;
+            const nextVal = nextBlock && nextBlock.opcode === 'data_setvariableto' && nextBlock.inputs && nextBlock.inputs.VALUE
+                ? nextBlock.inputs.VALUE[1] : null;
+            const readsAnswer = typeof nextVal === 'string' && blocks[nextVal] && blocks[nextVal].opcode === 'sensing_answer';
+            if (readsAnswer) {
+                const targetVar = varName(nextBlock);
+                const stripped = q.replace(/^"|"$/g, '').replace(/[?:\s]+$/g, '').toLowerCase();
+                if (!opts.skipPrompts && /^"./.test(q) && stripped !== targetVar.toLowerCase()) {
+                    lines.push(`print ${q}`);
+                }
+                lines.push(`read ${targetVar}`);
+                return nextBlock.next || null;
+            }
+            if (!opts.skipPrompts && /^"./.test(q)) {
                 lines.push(`print ${q}`);
             }
             usesAnswer = true;
             lines.push('read answer');
+            return undefined;
         },
         'control_if': (b) => {
             block(b, `if ${ex(b.inputs.CONDITION)} then`, 'SUBSTACK');
@@ -263,7 +286,7 @@ export const scratchToPseudo = (project) => {
     };
     const statement = (b) => {
         b.inputs = b.inputs || {};
-        (handlers[b.opcode] || (() => note(b.opcode)))(b);
+        return (handlers[b.opcode] || (() => note(b.opcode)))(b);
     };
 
     const tops = Object.entries(blocks).filter(([, b]) => b.topLevel);
@@ -293,13 +316,23 @@ export const scratchToPseudo = (project) => {
         lines.push('end function');
     });
     mains.forEach((id) => body(blocks[id].next));
-    // The types are a guess: text when a text is stored, real when there is a division or a fraction.
+    // The types are a guess: initial variable values, text when a text is stored, real for fractions/math.
     const typeOf = (name) => {
         const all = assigned.get(name) || [];
-        if (all.some((v) => /"/.test(v) || / & /.test(v))) {
+        const init = initialVals.get(name);
+        if (all.some((v) => /"/.test(v) || / & /.test(v)) ||
+            (typeof init === 'string' && init.trim() !== '' && !Number.isFinite(Number(init)))) {
             return 'string';
         }
-        return all.some((v) => /\/|\d\.\d|sqrt|sin|cos|tan|log|exp/.test(v)) ? 'real' : 'integer';
+        if (all.length && all.every((v) => /^(true|false|not\b|\(.*(<|>|==|!=|and|or).*\))$/.test(v.trim()))) {
+            return 'boolean';
+        }
+        if (typeof init === 'boolean') {
+            return 'boolean';
+        }
+        const initReal = (typeof init === 'number' && !Number.isInteger(init)) ||
+            (typeof init === 'string' && /^\s*-?\d+\.\d+\s*$/.test(init));
+        return initReal || all.some((v) => /\/|\d\.\d|sqrt|sin|cos|tan|log|exp/.test(v)) ? 'real' : 'integer';
     };
     const decl = [...vars].map((n) => `${typeOf(n)} ${n}`);
     if (usesAnswer && !vars.has('answer')) {
@@ -327,7 +360,7 @@ export const importScratch = async(input, opts = {}) => {
     } catch (e) {
         throw new Error(t('importnoscratch'));
     }
-    const {code, warnings} = scratchToPseudo(project);
+    const {code, warnings} = scratchToPseudo(project, opts);
     const result = importPseudocode(code, opts);
     if (!result.blocks) {
         throw new Error(t('importnoscratch'));
