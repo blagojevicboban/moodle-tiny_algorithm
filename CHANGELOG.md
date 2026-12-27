@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.49.0 - 2026-12-27 (stable)
+
+- **Faster page loads (lazy code generation):** language metadata and pseudo-code are now in `codegenmeta.js` (5 KB), while full code generation (split into `codegen.js` and `codegen_typed.js` for VB, Go, Rust and Kotlin) loads only when the Code panel is opened in a programming language.
+- **Dark theme support:** added styles for Bootstrap 5.3 (`[data-bs-theme="dark"]`) and dark Moodle themes (`.theme-dark`).
+- **Accessibility:** keyboard navigation (arrow keys, `Home`/`End`, roving `tabindex`) in the Arrays panel (1D arrays and 2D matrices) and in the Call tree.
+- **Structural mutations:** *Find the Bug* and *Check test quality* now include branch swaps (`then`/`else`) and statement removal.
+- **Scratch import & exercise export:** VS Code `.sb3` `ask "n?"` + `set n to answer` collapses to a clean `read n`; improved variable type inference from initial values; *Copy for a question* includes exact chosen distractors and gap fields.
+- **Translations & tests:** completed all 15 language packs (0 missing strings) and added `tests/privacy/provider_test.php`.
+
 ## 2.48.0 - 2026-12-22 (stable)
 
 - **Make an exercise** (File menu of the TinyMCE editor, from three blocks on): a Parsons exercise with up to five wrong blocks, made from the algorithm with one small mistake (a comparison, a number, a variable); the teacher sees them, can leave any out or ask for others. Or fill-the-gaps with a number of gaps, or with the fields the teacher ticks, which are then the same for every student. A preview shows what a student may get. *Insert into the page* makes the exercise; *Copy for a question* copies it for the Algorithm question type. The chosen wrong blocks and fields need filter_algorithm 2.24.0; older versions make an ordinary exercise.
