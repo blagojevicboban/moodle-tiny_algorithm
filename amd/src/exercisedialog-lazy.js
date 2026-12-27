@@ -176,7 +176,8 @@ export const openExerciseDialog = (host, program, current, insert) => {
         el('button', {type: 'button', 'class': 'btn btn-secondary btn-sm', onclick: () => {
             const made = chosen(state);
             const text = JSON.stringify({algorithmExercise: 1, kind: made.kind, solution: serialize(program),
-                distractors: made.distractors.length, gaps: made.gaps, ordercheck: made.check});
+                distractors: made.distractors.length, gaps: made.gaps, ordercheck: made.check,
+                distractorBlocks: made.distractors, gapFields: made.fields});
             // Without the clipboard (no https) the text is shown, selected, to be copied by hand.
             const byHand = () => {
                 const area = el('textarea', {'class': 'form-control', rows: 3, readonly: true, 'aria-label': t('excopy')});
