@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.49.2 - 2026-12-28 (stable)
+
+- **Fixed: the Code panel showed an error instead of the program** in every programming language since 2.49.0 (only pseudo-code worked). Copy, Download, Run the code and Open in CodeLab got the same error text.
+
 ## 2.49.1 - 2026-12-27 (stable)
 
 - **New icon:** the button in the editor and the plugin icon show a flowchart with a large decision diamond, easier to tell apart at small sizes. It follows the text colour, so it works in dark themes too.

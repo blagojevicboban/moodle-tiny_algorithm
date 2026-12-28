@@ -22,6 +22,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readdirSync, readFileSync} from 'node:fs';
 import {createProgram, createBlock as B, findBlock} from '../amd/src/model.js';
 import {generateLines, languages} from '../amd/src/codegen.js';
 import {nextBlock} from '../amd/src/codeview-lazy.js';
@@ -68,4 +69,12 @@ test('the code panel starts with the language chosen for the diagram, else Pytho
     assert.equal(defaultLanguage({codeLang: 'c', functions: []}), 'c');
     assert.equal(defaultLanguage({codeLang: 'cobol', functions: []}), 'python');
     assert.equal(defaultLanguage(null), 'python');
+});
+
+test('dynamic imports use the full module name: RequireJS cannot load a relative one', () => {
+    const folder = new URL('../amd/src/', import.meta.url);
+    for (const file of readdirSync(folder).filter((name) => name.endsWith('.js'))) {
+        const code = readFileSync(new URL(file, folder), 'utf8');
+        assert.doesNotMatch(code, /\bimport\(\s*['"`]\./, file);
+    }
 });

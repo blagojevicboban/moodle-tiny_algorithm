@@ -35,7 +35,7 @@ let codegenPromise = null;
  */
 const loadCodegen = () => {
     if (!codegenPromise) {
-        codegenPromise = import('./codegen');
+        codegenPromise = import('tiny_algorithm/codegen');
     }
     return codegenPromise;
 };
