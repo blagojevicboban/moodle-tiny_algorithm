@@ -21,7 +21,9 @@
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {createBlock, createProgram, walk} from './model';
+import {childLists, createBlock, createProgram, walk} from './model';
+import {parseExpr} from './expr';
+import {Unsupported, applySemantics} from './csemantics-lazy';
 
 const TYPE_MAP = Object.assign(Object.create(null), {
     'int': 'Integer', 'long': 'Integer', 'short': 'Integer', 'byte': 'Integer', 'int32': 'Integer', 'int64': 'Integer',
@@ -181,6 +183,45 @@ const mapType = (raw) => {
 };
 
 /**
+ * Code with the text in quotes and the comments replaced by spaces, at the same places.
+ *
+ * @param {string} src
+ * @returns {string}
+ */
+const maskText = (src) => src.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)+'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
+    (m) => m.replace(/[^\n]/g, ' '));
+
+/**
+ * Replace the casts of numbers, (int) x and (double) x, by functions of the flowchart.
+ *
+ * @param {string} src
+ * @returns {string}
+ */
+const replaceCasts = (src) => {
+    const re = /\(\s*(int|long|short|long\s+long|double|float)\s*\)\s*/;
+    let s = src;
+    let m = re.exec(maskText(s));
+    while (m) {
+        const name = /^(double|float)$/.test(m[1]) ? 'ToReal' : 'ToInteger';
+        const rest = s.slice(m.index + m[0].length);
+        // What is cast: something in parentheses, or a name or number with its indexes, fields and arguments.
+        let end = (/^-?\s*(?:[A-Za-z_][\w.]*|[\d.]+)?/.exec(rest))[0].length;
+        while ('(['.includes(rest[end] || ' ')) {
+            const close = matchDelim(rest, end, rest[end], rest[end] === '(' ? ')' : ']');
+            if (close < 0) {
+                break;
+            }
+            end = close + 1;
+        }
+        const inner = rest.slice(0, end);
+        const bare = inner[0] === '(' && matchDelim(inner, 0, '(', ')') === inner.length - 1 ? inner : `(${inner})`;
+        s = `${s.slice(0, m.index)}${name}${bare}${rest.slice(end)}`;
+        m = re.exec(maskText(s));
+    }
+    return s;
+};
+
+/**
  * Translate a C-family expression into a flowchart expression.
  *
  * @param {string} raw
@@ -205,8 +246,10 @@ export const translateExpr = (raw) => {
     // S.length() / s.Length / s.size() -> Len(s).
     s = s.replace(/\b([A-Za-z_]\w*)\.(?:length\(\)|Length|size\(\)|Count)\b/g, 'Len($1)');
     // Casts: (int)(x) / (double)(x) / Convert.ToInt32(x) / Integer.toString(x).
-    s = s.replace(/\(\s*(?:int|long)\s*\)\s*/g, 'ToInteger');
-    s = s.replace(/\(\s*(?:double|float)\s*\)\s*/g, 'ToReal');
+    s = replaceCasts(s);
+    // Random numbers: rand() % n, and the calls codegen makes for Random(n).
+    s = s.replace(/\brand\s*\(\s*\)\s*%\s*(\w+|\([^()]*\))/g, 'Random($1)');
+    s = s.replace(/\b(?:rand_below|\w+\.nextInt|\w+\.Next)\s*\((?=\s*[^)\s])/g, 'Random(');
     s = s.replace(/\b(?:Convert\.ToInt32|Integer\.parseInt|int\.Parse)\s*\(/g, 'ToInteger(');
     s = s.replace(/\b(?:Convert\.ToDouble|Double\.parseDouble|double\.Parse)\s*\(/g, 'ToReal(');
     s = s.replace(/\b(?:String\.valueOf|Convert\.ToString|std::to_string)\s*\(/g, 'ToString(');
@@ -258,6 +301,65 @@ export const translateExpr = (raw) => {
     return out.replace(/\s+/g, ' ').trim();
 };
 
+/** Declare blocks and parameters that hold a text of C (char s[20], char *s), not one character. */
+let texts = new WeakSet();
+
+const textOf = (declared) => {
+    texts.add(declared);
+    return declared;
+};
+
+/** Whether code that has no exact counterpart is refused (all languages but JavaScript, whose types are guessed). */
+let strict = true;
+
+/**
+ * Translate an expression, or refuse it: operators the flowchart does not have, or that mean something else in it.
+ *
+ * @param {string} raw
+ * @returns {string}
+ */
+const convert = (raw) => {
+    const out = translateExpr(raw);
+    if (!strict) {
+        return out;
+    }
+    const ops = maskText(raw).replace(/&&|\|\||[=!<>]=(?!=)/g, ' ');
+    if (/[~^|&?=]|<<|>>|\+\+|--/.test(ops) || /'\\0'/.test(raw)) {
+        throw new Unsupported();
+    }
+    parseExpr(out);
+    return out;
+};
+
+/**
+ * The parts of cond ? a : b, or null when the code is something else.
+ *
+ * @param {string} raw
+ * @returns {?Array<string>}
+ */
+const splitTernary = (raw) => {
+    let s = raw.trim();
+    while (s[0] === '(' && matchDelim(s, 0, '(', ')') === s.length - 1) {
+        s = s.slice(1, -1).trim();
+    }
+    const [cond, ...rest] = splitTop(s, '?');
+    const parts = splitTop(rest.join('?'), ':');
+    return rest.length && parts.length > 1 ? [cond, parts[0], parts.slice(1).join(':')] : null;
+};
+
+/**
+ * A statement whose value is cond ? a : b, as a decision with the statement in both branches.
+ *
+ * @param {string} raw the value
+ * @param {function(string): Array} make blocks of the statement with a value
+ * @returns {Array}
+ */
+const withValue = (raw, make) => {
+    const parts = splitTernary(raw);
+    return parts ? [createBlock('if', {cond: convert(parts[0]), then: withValue(parts[1], make),
+        'else': withValue(parts[2], make)})] : make(raw);
+};
+
 /**
  * Check if a statement is boilerplate that should be silently ignored.
  *
@@ -271,10 +373,16 @@ const isBoilerplate = (stmt) => {
         /^(?:Scanner|Random)\s+\w+\s*=\s*new\s+(?:Scanner|Random)\b/.test(s) ||
         /^(?:var\s+)?\w+\s*=\s*new\s+(?:Scanner|Random)\b/.test(s) ||
         /^(?:CultureInfo\.|Thread\.CurrentThread\.CurrentCulture)/i.test(s) ||
-        /^(?:memset|srand|ios::sync_with_stdio|cin\.tie)\s*\(/.test(s) ||
-        /^return\s+0\s*;?$/.test(s) ||
+        /^(?:memset|srand|(?:std::)?ios::sync_with_stdio|cin\.tie|setlocale|fflush|system)\s*\(/.test(s) ||
         /^(?:int|double|string|bool|void|static)\s+[A-Za-z_]\w*\s*\([^)]*\)\s*;$/.test(s);
 };
+
+const asCode = (e) => `__code(${e})`;
+const asFixed = (e, digits) => `ToFixed(${e}, ${digits ?? 6})`;
+
+/** What printf shows for a letter of its format; __code and __char are resolved by csemantics-lazy, which knows the types. */
+const PRINTF = {d: asCode, i: asCode, u: asCode, c: (e) => `__char(${e})`, f: asFixed, F: asFixed,
+    g: (e) => `(${e})`, s: (e) => `(${e})`};
 
 /**
  * Parse a printf(...) call into an Output block.
@@ -284,7 +392,7 @@ const isBoilerplate = (stmt) => {
  */
 const parsePrintf = (inner) => {
     const args = splitTop(inner, ',');
-    if (!args.length || !args[0].startsWith('"')) {
+    if (!args.length || !/^"(?:[^"\\]|\\.)*"$/.test(args[0])) {
         return null;
     }
     const fmt = args[0].slice(1, -1);
@@ -300,21 +408,27 @@ const parsePrintf = (inner) => {
         }
     };
     for (let i = 0; i < body.length; i++) {
-        if (body[i] === '%' && i + 1 < body.length) {
+        if (body[i] === '\\') {
+            // The codes \n, \t, \" and \\ of the text; the sound \a and \r are not shown.
+            i++;
+            lit += {n: '\n', t: '\t', a: '', r: ''}[body[i]] ?? body[i];
+            continue;
+        }
+        if (body[i] === '%') {
             if (body[i + 1] === '%') {
                 lit += '%';
                 i++;
                 continue;
             }
-            const m = body.slice(i).match(/^%[0-9.*-]*[l]*[diufgscxX]/);
-            if (m) {
-                flushLit();
-                if (ai < args.length) {
-                    parts.push(translateExpr(args[ai++]));
-                }
-                i += m[0].length - 1;
-                continue;
+            const m = /^%[-+ 0#]*\d*(?:\.(\d+))?(?:hh|h|ll|l|L|z)?([a-zA-Z])/.exec(body.slice(i));
+            // Zeros before a number (%02d) and the cut of a text (%.3s) would be lost.
+            if (!m || !(m[2] in PRINTF) || ai >= args.length || /^%[-+ #]*0\d|\.\d+s$/.test(m[0])) {
+                return null;
             }
+            flushLit();
+            parts.push(PRINTF[m[2]](convert(args[ai++]), m[1]));
+            i += m[0].length - 1;
+            continue;
         }
         lit += body[i];
     }
@@ -331,7 +445,11 @@ const parsePrintf = (inner) => {
  */
 // eslint-disable-next-line complexity
 const parseSimpleStmt = (raw) => {
-    const s = raw.trim().replace(/;$/, '').trim();
+    const s = raw.trim().replace(/;$/, '').trim()
+        .replace(/^(?:(?:unsigned|signed|register|volatile|static)\s+)+(?=[A-Za-z_]\w*\s+[A-Za-z_*])/, '')
+        .replace(/^(const\s+)?(?:long\s+long|long|short)\s+int\b/, '$1long')
+        .replace(/^(const\s+)?long\s+long\b/, '$1long')
+        .replace(/^unsigned\s+(?=[A-Za-z_])/, 'int ');
     if (!s || isBoilerplate(s)) {
         return [];
     }
@@ -343,7 +461,7 @@ const parseSimpleStmt = (raw) => {
     }
     const ret = s.match(/^return(?:\s+([\s\S]+))?$/);
     if (ret) {
-        return [createBlock('return', {expr: ret[1] ? translateExpr(ret[1]) : ''})];
+        return ret[1] ? withValue(ret[1], (v) => [createBlock('return', {expr: convert(v)})]) : [createBlock('return', {expr: ''})];
     }
     // C printf / puts.
     const pr = s.match(/^printf\s*\(([\s\S]+)\)$/);
@@ -353,32 +471,38 @@ const parseSimpleStmt = (raw) => {
     }
     const puts = s.match(/^puts\s*\(([\s\S]+)\)$/);
     if (puts) {
-        return [createBlock('output', {expr: translateExpr(puts[1]), newline: true})];
+        return [createBlock('output', {expr: convert(puts[1]), newline: true})];
+    }
+    // C gets(s) and fgets(s, size, stdin): a line of text.
+    const line = s.match(/^f?gets(?:_s)?\s*\(\s*([A-Za-z_]\w*)\s*(?:,[^,]+)?(?:,\s*stdin\s*)?\)$/);
+    if (line) {
+        return [createBlock('input', {target: line[1]})];
     }
     // C scanf.
-    const sc = s.match(/^scanf\s*\(([\s\S]+)\)$/);
+    const sc = s.match(/^scanf(?:_s)?\s*\(([\s\S]+)\)$/);
     if (sc) {
         const args = splitTop(sc[1], ',').slice(1);
-        return args.length ? args.map((a) => createBlock('input', {target: translateExpr(a.replace(/^&\s*/, ''))})) : null;
+        return args.length ? args.map((a) => createBlock('input', {target: convert(a.replace(/^&\s*/, ''))})) : null;
     }
     // C++ cin >> a >> b / getline(cin, s).
     if (/^(?:std::)?cin\s*>>/.test(s)) {
         const parts = splitTop(s.replace(/^(?:std::)?cin\s*>>/, ''), '>>');
-        return parts.map((p) => createBlock('input', {target: translateExpr(p)}));
+        return parts.map((p) => createBlock('input', {target: convert(p)}));
     }
     const gl = s.match(/^(?:std::)?getline\s*\([^,]+,\s*([\s\S]+)\)$/);
     if (gl) {
-        return [createBlock('input', {target: translateExpr(gl[1])})];
+        return [createBlock('input', {target: convert(gl[1])})];
     }
     // C++ cout << ...
     if (/^(?:std::)?cout\s*<</.test(s)) {
-        const parts = splitTop(s.replace(/^(?:std::)?cout\s*<</, ''), '<<');
+        const parts = splitTop(s.replace(/^(?:std::)?cout\s*<</, ''), '<<')
+            .filter((p) => !/^(?:std::)?(?:fixed|setprecision\s*\(\s*\w+\s*\)|setw\s*\(\s*\w+\s*\))$/.test(p));
         let newline = false;
         if (parts.length && /^(?:std::)?endl$|^"\\n"$|^'\\n'$/.test(parts[parts.length - 1])) {
             newline = true;
             parts.pop();
         }
-        const expr = parts.length ? parts.map(translateExpr).join(' & ') : '""';
+        const expr = parts.length ? parts.map(convert).join(' & ') : '""';
         return [createBlock('output', {expr, newline})];
     }
     // Java System.out.println / print; C# Console.WriteLine / Write.
@@ -386,20 +510,20 @@ const parseSimpleStmt = (raw) => {
     if (outCall) {
         const newline = outCall[1] === 'println' || outCall[2] === 'WriteLine';
         const arg = outCall[3].trim();
-        return [createBlock('output', {expr: arg ? translateExpr(arg) : '""', newline})];
+        return [createBlock('output', {expr: arg ? convert(arg) : '""', newline})];
     }
     // Java / C# input assignment: [type] x = ...ReadLine() / nextInt() / nextLine() / nextDouble() / next().
     const inpAssign = s.match(
         /^(?:(?:const|var|int|long|double|float|string|String|bool|boolean)\s+)?([A-Za-z_]\w*(?:\[[^\]]+\])*)\s*=\s*([\s\S]+)$/
     );
-    const readRe = /(?:Console\.ReadLine|nextInt|nextDouble|nextFloat|nextLong|nextBoolean|nextLine|next)\s*\(/;
+    const readRe = /(?:Console\.ReadLine|nextInt|nextDouble|nextFloat|nextLong|nextBoolean|nextLine|next)\s*\(\s*\)/;
     if (inpAssign && readRe.test(inpAssign[2])) {
         const out = [];
         const declMatch = s.match(/^(int|long|double|float|string|String|bool|boolean)\s+([A-Za-z_]\w*)\s*=/);
         if (declMatch && mapType(declMatch[1])) {
             out.push(createBlock('declare', {name: declMatch[2], varType: mapType(declMatch[1])}));
         }
-        out.push(createBlock('input', {target: translateExpr(inpAssign[1])}));
+        out.push(createBlock('input', {target: convert(inpAssign[1])}));
         return out;
     }
     return parseDeclOrAssign(s);
@@ -421,11 +545,11 @@ const parseDeclOrAssign = (s) => {
     const vec2 = s.match(vec2Re);
     if (vec2 && mapType(vec2[1])) {
         return [createBlock('declare', {name: vec2[2], varType: mapType(vec2[1]),
-            size: translateExpr(vec2[3]), size2: translateExpr(vec2[4])})];
+            size: convert(vec2[3]), size2: convert(vec2[4])})];
     }
     const vec1 = s.match(/^(?:std::)?vector\s*<([^>]+)>\s+([A-Za-z_]\w*)\s*\(([^)]+)\)$/);
     if (vec1 && mapType(vec1[1])) {
-        return [createBlock('declare', {name: vec1[2], varType: mapType(vec1[1]), size: translateExpr(vec1[3])})];
+        return [createBlock('declare', {name: vec1[2], varType: mapType(vec1[1]), size: convert(vec1[3])})];
     }
     // Java / C# 2D array: T[][] m = new T[r][c] or T[,] m = new T[r, c].
     const arr2Re = new RegExp(
@@ -437,19 +561,19 @@ const parseDeclOrAssign = (s) => {
         const dims = arr2[4] ? [arr2[3], arr2[4]] : splitTop(arr2[3], ',');
         if (dims.length === 2) {
             return [createBlock('declare', {name: arr2[2], varType: mapType(arr2[1]),
-                size: translateExpr(dims[0]), size2: translateExpr(dims[1])})];
+                size: convert(dims[0]), size2: convert(dims[1])})];
         }
     }
     // Java / C# 1D array: T[] a = new T[n] or T[] a = {1, 2, 3}.
     const arr1 = s.match(/^([A-Za-z_]\w*)\s*\[\]\s+([A-Za-z_]\w*)\s*=\s*(?:new\s+[A-Za-z_]\w*\s*\[([^\]]+)\]|\{([\s\S]*)\})$/);
     if (arr1 && mapType(arr1[1])) {
         if (arr1[3]) {
-            return [createBlock('declare', {name: arr1[2], varType: mapType(arr1[1]), size: translateExpr(arr1[3])})];
+            return [createBlock('declare', {name: arr1[2], varType: mapType(arr1[1]), size: convert(arr1[3])})];
         }
         const items = splitTop(arr1[4], ',');
         return [
             createBlock('declare', {name: arr1[2], varType: mapType(arr1[1]), size: String(items.length)}),
-            ...items.map((v, i) => createBlock('assign', {target: `${arr1[2]}[${i}]`, expr: translateExpr(v)})),
+            ...items.map((v, i) => createBlock('assign', {target: `${arr1[2]}[${i}]`, expr: convert(v)})),
         ];
     }
     // C / C++ array: T a[n] or T m[r][c] or T a[] = {1, 2}.
@@ -460,21 +584,40 @@ const parseDeclOrAssign = (s) => {
     const carr = s.match(carrRe);
     if (carr && mapType(carr[1])) {
         const vt = mapType(carr[1]);
+        if (carr[1] === 'char' && strict && carr[5] === undefined) {
+            // A text of C, or an array of texts.
+            return [textOf(createBlock('declare', {name: carr[2], varType: vt, ...(carr[4] ? {size: convert(carr[3])} : {})}))];
+        }
         if (carr[4]) {
-            return [createBlock('declare', {name: carr[2], varType: vt,
-                size: translateExpr(carr[3]), size2: translateExpr(carr[4])})];
+            const rows = carr[5] === undefined ? [] : splitTop(carr[5], ',');
+            const zero = rows.length === 1 && rows[0] === '0';
+            if (rows.length && !zero && !rows.every((r) => /^\{[\s\S]*\}$/.test(r))) {
+                return null;
+            }
+            return [
+                createBlock('declare', {name: carr[2], varType: vt, size: carr[3].trim() ? convert(carr[3]) : String(rows.length),
+                    size2: convert(carr[4])}),
+                ...(zero ? [] : rows.flatMap((r, i) => splitTop(r.slice(1, -1), ',').map((v, j) =>
+                    createBlock('assign', {target: `${carr[2]}[${i}, ${j}]`, expr: convert(v)})))),
+            ];
         }
         if (carr[5] !== undefined) {
-            const items = splitTop(carr[5], ',');
-            const size = carr[3].trim() ? translateExpr(carr[3]) : String(items.length);
+            const items = splitTop(carr[5], ',').filter((v, i, all) => all.length > 1 || v !== '0' || !carr[3].trim());
+            const size = carr[3].trim() ? convert(carr[3]) : String(items.length);
             return [
                 createBlock('declare', {name: carr[2], varType: vt, size}),
-                ...items.map((v, i) => createBlock('assign', {target: `${carr[2]}[${i}]`, expr: translateExpr(v)})),
+                ...items.map((v, i) => createBlock('assign', {target: `${carr[2]}[${i}]`, expr: convert(v)})),
             ];
         }
         if (carr[3].trim()) {
-            return [createBlock('declare', {name: carr[2], varType: vt, size: translateExpr(carr[3])})];
+            return [createBlock('declare', {name: carr[2], varType: vt, size: convert(carr[3])})];
         }
+    }
+    // C text with its first value: char s[20] = "abc".
+    const text = s.match(/^(?:const\s+)?char\s*(?:([A-Za-z_]\w*)\s*\[[^\]]*\]|\*\s*([A-Za-z_]\w*))\s*=\s*("(?:[^"\\]|\\.)*")$/);
+    if (text) {
+        const name = text[1] || text[2];
+        return [textOf(createBlock('declare', {name, varType: 'String'})), createBlock('assign', {target: name, expr: text[3]})];
     }
     // Scalar declaration: int a, b = 5;
     const decl = s.match(/^(?:const\s+)?(int|long|short|byte|double|float|decimal|string|String|char|bool|boolean)\s+([\s\S]+)$/);
@@ -484,39 +627,48 @@ const parseDeclOrAssign = (s) => {
         const names = [];
         const assigns = [];
         for (const it of items) {
+            // An array among the others: int a[100], n.
+            if (items.length > 1 && /^[A-Za-z_]\w*\s*\[/.test(it)) {
+                const made = parseDeclOrAssign(`${decl[1]} ${it}`);
+                if (!made) {
+                    return null;
+                }
+                assigns.push(...made);
+                continue;
+            }
             const m = it.match(/^([A-Za-z_]\w*)(?:\s*=\s*([\s\S]+))?$/);
             if (!m) {
                 return null;
             }
             names.push(m[1]);
             if (m[2] !== undefined) {
-                assigns.push(createBlock('assign', {target: m[1], expr: translateExpr(m[2])}));
+                assigns.push(...withValue(m[2], (v) => [createBlock('assign', {target: m[1], expr: convert(v)})]));
             }
         }
-        return [createBlock('declare', {name: names.join(', '), varType: vt}), ...assigns];
+        return [...(names.length ? [createBlock('declare', {name: names.join(', '), varType: vt})] : []), ...assigns];
     }
     // Increment / decrement: i++, ++i, i--, --i.
     const inc = s.match(/^(?:(\+\+|--)([A-Za-z_]\w*(?:\[[^\]]+\])*)|([A-Za-z_]\w*(?:\[[^\]]+\])*)(\+\+|--))$/);
     if (inc) {
         const op = (inc[1] || inc[4]) === '++' ? '+' : '-';
-        const t = translateExpr(inc[2] || inc[3]);
+        const t = convert(inc[2] || inc[3]);
         return [createBlock('assign', {target: t, expr: `${t} ${op} 1`})];
     }
     // Compound assignment: x += e, x -= e, x *= e, x /= e, x %= e.
     const comp = s.match(/^([A-Za-z_]\w*(?:\[[^\]]+\]|\.[A-Za-z_]\w*)*)\s*([+\-*/%])=\s*([\s\S]+)$/);
     if (comp) {
-        const t = translateExpr(comp[1]);
+        const t = convert(comp[1]);
         const op = comp[2] === '%' ? 'mod' : comp[2];
-        return [createBlock('assign', {target: t, expr: `${t} ${op} (${translateExpr(comp[3])})`})];
+        return [createBlock('assign', {target: t, expr: `${t} ${op} (${convert(comp[3])})`})];
     }
     // Plain assignment: x = e.
     const asgn = s.match(/^([A-Za-z_]\w*(?:\[[^\]]+\]|\.[A-Za-z_]\w*)*)\s*=\s*([\s\S]+)$/);
     if (asgn) {
-        return [createBlock('assign', {target: translateExpr(asgn[1]), expr: translateExpr(asgn[2])})];
+        return withValue(asgn[2], (v) => [createBlock('assign', {target: convert(asgn[1]), expr: convert(v)})]);
     }
     // Function call: f(...).
     if (/^[A-Za-z_]\w*\s*\([\s\S]*\)$/.test(s)) {
-        return [createBlock('call', {expr: translateExpr(s)})];
+        return [createBlock('call', {expr: convert(s)})];
     }
     return null;
 };
@@ -534,18 +686,21 @@ const buildForLoop = (header, body) => {
         return null;
     }
     const [init, cond, step] = parts;
+    if (strict && [init, step].some((part) => splitTop(part, ',').length > 1)) {
+        return null;
+    }
     const im = init.match(/^(?:(?:int|long)\s+)?([A-Za-z_]\w*)\s*=\s*([\s\S]+)$/);
     if (!im) {
         return null;
     }
     const v = im[1];
-    const start = translateExpr(im[2]);
+    const start = convert(im[2]);
     const cm = cond.match(new RegExp(`^${v}\\s*(<=|<|>=|>)\\s*([\\s\\S]+)$`));
     if (!cm) {
         return null;
     }
     const op = cm[1];
-    const rhs = translateExpr(cm[2]);
+    const rhs = convert(cm[2]);
     let end = rhs;
     if (op === '<') {
         end = `${rhs} - 1`;
@@ -560,7 +715,7 @@ const buildForLoop = (header, body) => {
     } else {
         const sm = step.match(new RegExp(`^${v}\\s*([+-])=\\s*([\\s\\S]+)$`));
         if (sm) {
-            st = sm[1] === '-' ? `-(${translateExpr(sm[2])})` : translateExpr(sm[2]);
+            st = sm[1] === '-' ? `-(${convert(sm[2])})` : convert(sm[2]);
         }
     }
     if (!st) {
@@ -570,8 +725,162 @@ const buildForLoop = (header, body) => {
     if (/^(?:int|long)\s+/.test(init)) {
         out.push(createBlock('declare', {name: v, varType: 'Integer'}));
     }
-    out.push(createBlock('for', {variable: v, start, end, step: st, body}));
+    const loop = createBlock('for', {variable: v, start, end, step: st, body});
+    // What the loop is as a While, for a loop the block For does not repeat exactly.
+    whileOf.set(loop, {cond: convert(cond), step, inside: out.length > 0});
+    out.push(loop);
     return out;
+};
+
+const tryFor = (header, body) => {
+    try {
+        return buildForLoop(header, body);
+    } catch (e) {
+        return null;
+    }
+};
+
+/** For blocks: their condition and step in the code. */
+let whileOf = new WeakMap();
+
+/** Blocks: the line and the text of their statement. */
+let origin = new WeakMap();
+
+/**
+ * Parse the statements between commas in the header of a for loop.
+ *
+ * @param {string} raw
+ * @returns {Array}
+ */
+const parseHeaderPart = (raw) => {
+    const type = /^(?:int|long|short|double|float|char)\s/.test(raw);
+    return (type ? [raw] : splitTop(raw, ',')).flatMap((part) => parseSimpleStmt(part) || fail());
+};
+
+const fail = () => {
+    throw new Unsupported();
+};
+
+/**
+ * Put the step of a for loop at the end of the body of a While, and before each of its continue.
+ *
+ * @param {Array} body
+ * @param {string} step code of the step
+ * @returns {Array}
+ */
+const withStep = (body, step) => {
+    const into = (list) => {
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].type === 'continue') {
+                const made = parseHeaderPart(step);
+                list.splice(i, 0, ...made);
+                i += made.length;
+            } else if (list[i].type === 'if' || list[i].type === 'switch') {
+                childLists(list[i]).forEach(([, inner]) => into(inner));
+            }
+        }
+    };
+    into(body);
+    return [...body, ...parseHeaderPart(step)];
+};
+
+/**
+ * A for loop that is no counting loop, as a While with its start before it and its step at the end.
+ *
+ * @param {Array<string>} parts start, condition and step
+ * @param {string} head the header of the loop
+ * @param {number} line
+ * @param {Array} body
+ * @param {Array} warnings
+ * @returns {Array}
+ */
+const whileLoop = (parts, head, line, body, warnings) => {
+    try {
+        const start = parseHeaderPart(parts[0] || '');
+        return [...start, createBlock('while', {cond: convertHead(parts[1] || 'true', line, warnings),
+            body: withStep(body, parts[2] || '')})];
+    } catch (e) {
+        warnings.push({line, text: head});
+        return [createBlock('while', {cond: translateExpr(parts[1] || 'true'), body})];
+    }
+};
+
+/**
+ * Blocks made in place of another one have its line and text, and so do the new blocks inside them.
+ *
+ * @param {Object} from
+ * @param {Array} blocks
+ */
+const comeFrom = (from, blocks) => walk(blocks, (b) => {
+    if (!origin.has(b)) {
+        origin.set(b, origin.get(from));
+        if (from.line !== undefined) {
+            b.line = from.line;
+        }
+    }
+});
+
+/**
+ * The block For counts to an end it computes once and leaves its variable at the last value; a loop of C does not. Where
+ * that matters (the variable is used after the loop, or the body changes it or the end) the loop becomes a While.
+ *
+ * @param {Object} fn function of the algorithm
+ */
+const fixForLoops = (fn) => {
+    const texts = (b) => ['expr', 'cond', 'start', 'end', 'step', 'target', 'size', 'size2'].map((k) => b[k] || '').join(' ');
+    const uses = (text, name) => new RegExp(`\\b${name}\\b`).test(maskText(text));
+    const readsOutside = (list, name) => list.some((b) => {
+        if (b.type === 'for' && b.variable === name) {
+            return uses(`${b.start} ${b.end}`, name);
+        }
+        const own = b.type === 'input' || b.type === 'assign' ? `${b.expr || ''} ${b.target.replace(/^\w+$/, '')}` : texts(b);
+        return uses(own, name) || childLists(b).some(([, inner]) => readsOutside(inner, name));
+    });
+    const visit = (list) => {
+        for (let i = 0; i < list.length; i++) {
+            const b = list[i];
+            childLists(b).forEach(([, inner]) => visit(inner));
+            const loop = b.type === 'for' && whileOf.get(b);
+            if (!loop) {
+                continue;
+            }
+            const changed = new Set();
+            walk(b.body, (x) => {
+                if (x.type === 'input' || x.type === 'assign') {
+                    changed.add(/^\w+/.exec(x.target)?.[0]);
+                } else if (x.type === 'for') {
+                    changed.add(x.variable);
+                }
+            });
+            const moving = [b.variable, ...maskText(b.end).match(/[A-Za-z_]\w*/g) || []].some((name) => changed.has(name));
+            if (!moving && (loop.inside || !readsOutside(fn.body, b.variable))) {
+                continue;
+            }
+            const start = createBlock('assign', {target: b.variable, expr: b.start});
+            const made = createBlock('while', {cond: loop.cond, body: withStep(b.body, loop.step)});
+            comeFrom(b, [start, made]);
+            list.splice(i, 1, start, made);
+            i++;
+        }
+    };
+    visit(fn.body);
+};
+
+/**
+ * Translate the condition of a decision or a loop; one without an exact counterpart is reported and stays as it is.
+ *
+ * @param {string} raw
+ * @param {number} line
+ * @param {Array} warnings
+ * @returns {string}
+ */
+const convertHead = (raw, line, warnings) => {
+    try {
+        return convert(raw);
+    } catch (e) {
+        warnings.push({line, text: raw});
+        return translateExpr(raw);
+    }
 };
 
 /**
@@ -585,36 +894,55 @@ const buildForLoop = (header, body) => {
 const parseSwitchBody = (bodyText, baseLine, warnings) => {
     const cases = [];
     let def = [];
-    const re = /\b(?:case\s+([^:]+):|default\s*:)/g;
+    // The labels of this switch only: not in texts, comments and inner blocks.
+    let depth = 0;
+    const visible = maskText(bodyText).replace(/[^\n]/g, (ch) => {
+        depth += ch === '{' ? 1 : 0;
+        const shown = depth ? ' ' : ch;
+        depth -= ch === '}' && depth ? 1 : 0;
+        return shown;
+    });
+    const re = /\b(?:case\b([^:]+):|default\s*:)/g;
     const marks = [];
-    let m = re.exec(bodyText);
+    let m = re.exec(visible);
     while (m) {
-        marks.push({idx: m.index, end: m.index + m[0].length, isDefault: m[1] === undefined, value: m[1] ? m[1].trim() : ''});
-        m = re.exec(bodyText);
+        const isDefault = m[1] === undefined;
+        marks.push({idx: m.index, end: m.index + m[0].length, isDefault,
+            value: isDefault ? '' : bodyText.slice(m.index + 4, m.index + m[0].length - 1).trim()});
+        m = re.exec(visible);
     }
-    let pendingValues = [];
-    for (let i = 0; i < marks.length; i++) {
-        const cur = marks[i];
-        const nextIdx = i + 1 < marks.length ? marks[i + 1].idx : bodyText.length;
-        const slice = bodyText.slice(cur.end, nextIdx).trim();
-        const lineOffset = bodyText.slice(0, cur.end).split('\n').length - 1;
-        if (!cur.isDefault && !slice) {
-            pendingValues.push(translateExpr(cur.value));
-            continue;
-        }
-        const stmts = parseBlock(slice, baseLine + lineOffset, warnings);
-        if (stmts.length && stmts[stmts.length - 1].type === 'break') {
-            stmts.pop();
-        }
+    const parseMark = (i) => parseBlock(bodyText.slice(marks[i].end, i + 1 < marks.length ? marks[i + 1].idx : bodyText.length),
+        baseLine + bodyText.slice(0, marks[i].end).split('\n').length - 1, warnings);
+    const code = (list) => list.filter((b) => b.type !== 'comment');
+    let values = [];
+    let hasDefault = false;
+    marks.forEach((cur, i) => {
         if (cur.isDefault) {
-            def = stmts;
-            pendingValues = [];
+            hasDefault = true;
         } else {
-            pendingValues.push(translateExpr(cur.value));
-            cases.push({value: pendingValues.join(', '), body: stmts});
-            pendingValues = [];
+            values.push(convertHead(cur.value, baseLine + bodyText.slice(0, cur.idx).split('\n').length - 1, warnings));
         }
-    }
+        const stmts = parseMark(i);
+        if (!code(stmts).length && i + 1 < marks.length) {
+            return;
+        }
+        // Without break the program goes on with the next case.
+        const known = warnings.length;
+        for (let j = i + 1; j < marks.length && !['break', 'return', 'continue'].includes(code(stmts).pop()?.type); j++) {
+            stmts.push(...parseMark(j));
+        }
+        warnings.length = known;
+        if (code(stmts).pop()?.type === 'break') {
+            stmts.splice(stmts.findLastIndex((b) => b.type === 'break'), 1);
+        }
+        if (hasDefault) {
+            def = stmts;
+        } else {
+            cases.push({value: values.join(', '), body: stmts});
+        }
+        values = [];
+        hasDefault = false;
+    });
     return {cases, 'default': def};
 };
 
@@ -626,8 +954,69 @@ const parseSwitchBody = (bodyText, baseLine, warnings) => {
  * @param {Array} warnings
  * @returns {Array}
  */
+/**
+ * Parse a simple statement; null also when a part of it has no exact counterpart.
+ *
+ * @param {string} raw
+ * @returns {?Array}
+ */
+const parseStatement = (raw) => {
+    try {
+        return parseSimpleStmt(raw);
+    } catch (e) {
+        return null;
+    }
+};
+
 /** Set by importCFamily (option lines): blocks get the line where their statement starts. */
 let stampLines = false;
+
+/**
+ * The place of the first character that is no space and in no comment.
+ *
+ * @param {string} src
+ * @param {number} from
+ * @returns {number}
+ */
+const skipTrivia = (src, from) => from + /^(?:\s|\/\/[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*/.exec(src.slice(from))[0].length;
+
+/**
+ * Where the statement that starts at a place ends, with the blocks and the else that belong to it.
+ *
+ * @param {string} src
+ * @param {number} from
+ * @returns {number} the place after it
+ */
+const statementEnd = (src, from) => {
+    const i = skipTrivia(src, from);
+    const after = (at, open, close) => {
+        const end = matchDelim(src, at, open, close);
+        return end < 0 ? src.length : end + 1;
+    };
+    if (src[i] === '{') {
+        return after(i, '{', '}');
+    }
+    const kw = /^(if|while|for|switch)\s*\(/.exec(src.slice(i));
+    if (kw) {
+        const end = statementEnd(src, after(i + kw[0].length - 1, '(', ')'));
+        const next = skipTrivia(src, end);
+        return kw[1] === 'if' && /^else\b/.test(src.slice(next)) ? statementEnd(src, next + 4) : end;
+    }
+    if (/^do\b/.test(src.slice(i))) {
+        const end = statementEnd(src, i + 2);
+        const semi = src.indexOf(';', end);
+        return semi < 0 ? src.length : semi + 1;
+    }
+    let depth = 0;
+    const visible = maskText(src.slice(i));
+    for (let k = 0; k < visible.length; k++) {
+        depth += {'(': 1, '{': 1, ')': -1, '}': -1}[visible[k]] || 0;
+        if (visible[k] === ';' && depth <= 0) {
+            return i + k + 1;
+        }
+    }
+    return src.length;
+};
 
 // eslint-disable-next-line complexity
 const parseBlock = (src, baseLine, warnings) => {
@@ -650,8 +1039,10 @@ const parseBlock = (src, baseLine, warnings) => {
             i = end + 1;
             return res;
         }
-        const semi = readUntilSemi();
-        return {text: semi.text, line: semi.line, next: i};
+        // One statement: a loop or a decision with all that belongs to it.
+        const start = i;
+        i = statementEnd(src, i);
+        return {text: src.slice(start, i), line: lineAt(start), next: i};
     };
     const readUntilSemi = () => {
         const start = i;
@@ -687,15 +1078,16 @@ const parseBlock = (src, baseLine, warnings) => {
 
     let mark = 0;
     let markLine = baseLine;
-    const stamp = () => {
-        if (stampLines) {
-            out.slice(mark).forEach((b) => {
-                if (b.line === undefined) {
-                    b.line = markLine;
-                }
-            });
+    let markText = '';
+    // The blocks inside a new block too: a value cond ? a : b is a decision with blocks.
+    const stamp = () => walk(out.slice(mark), (b) => {
+        if (!origin.has(b)) {
+            origin.set(b, {line: markLine, text: markText});
         }
-    };
+        if (stampLines && b.line === undefined) {
+            b.line = markLine;
+        }
+    });
     while (i < src.length) {
         stamp();
         skipWs();
@@ -722,6 +1114,12 @@ const parseBlock = (src, baseLine, warnings) => {
             }
             continue;
         }
+        if (src[i] === '{') {
+            // A block of its own.
+            const inner = readBody();
+            out.push(...parseBlock(inner.text, inner.line, warnings));
+            continue;
+        }
         // Control structures: if, while, for, do, switch.
         const kw = src.slice(i).match(/^(if|while|for|switch)\s*\(/);
         if (kw) {
@@ -732,13 +1130,15 @@ const parseBlock = (src, baseLine, warnings) => {
                 break;
             }
             const head = src.slice(lp + 1, rp).trim();
+            markText = head;
+            const headLine = markLine;
             i = rp + 1;
             const body = readBody();
             if (kind === 'if') {
                 const thenBlocks = parseBlock(body.text, body.line, warnings);
                 let elseBlocks = [];
-                skipWs();
-                if (/^else\b/.test(src.slice(i))) {
+                if (/^else\b/.test(src.slice(skipTrivia(src, i)))) {
+                    i = skipTrivia(src, i);
                     i += 4;
                     skipWs();
                     // eslint-disable-next-line max-depth
@@ -757,27 +1157,22 @@ const parseBlock = (src, baseLine, warnings) => {
                         elseBlocks = parseBlock(eb.text, eb.line, warnings);
                     }
                 }
-                out.push(createBlock('if', {cond: translateExpr(head), then: thenBlocks, 'else': elseBlocks}));
+                out.push(createBlock('if', {cond: convertHead(head, headLine, warnings), then: thenBlocks, 'else': elseBlocks}));
             } else if (kind === 'while') {
-                out.push(createBlock('while', {cond: translateExpr(head), body: parseBlock(body.text, body.line, warnings)}));
+                out.push(createBlock('while', {cond: convertHead(head, headLine, warnings),
+                    body: parseBlock(body.text, body.line, warnings)}));
             } else if (kind === 'switch') {
                 const sw = parseSwitchBody(body.text, body.line, warnings);
-                out.push(createBlock('switch', {expr: translateExpr(head), cases: sw.cases, 'default': sw.default}));
+                out.push(createBlock('switch', {expr: convertHead(head, headLine, warnings), cases: sw.cases,
+                    'default': sw.default}));
             } else if (kind === 'for') {
                 const bodyBlocks = parseBlock(body.text, body.line, warnings);
-                const built = buildForLoop(head, bodyBlocks);
+                const built = tryFor(head, bodyBlocks);
                 if (built) {
                     out.push(...built);
                 } else {
                     const parts = splitTop(head, ';');
-                    const init = parts[0] ? parseSimpleStmt(parts[0]) : [];
-                    const step = parts[2] ? parseSimpleStmt(parts[2]) : [];
-                    // eslint-disable-next-line max-depth
-                    if (init) {
-                        out.push(...init);
-                    }
-                    out.push(createBlock('while', {cond: translateExpr(parts[1] || 'true'),
-                        body: [...bodyBlocks, ...(step || [])]}));
+                    out.push(...whileLoop(parts, head, headLine, bodyBlocks, warnings));
                 }
             }
             continue;
@@ -791,7 +1186,8 @@ const parseBlock = (src, baseLine, warnings) => {
             if (wm) {
                 const lp = i + wm[0].length - 1;
                 const rp = matchDelim(src, lp, '(', ')');
-                const cond = rp > lp ? translateExpr(src.slice(lp + 1, rp)) : 'true';
+                markText = src.slice(lp + 1, rp);
+                const cond = rp > lp ? convertHead(markText, lineAt(i), warnings) : 'true';
                 i = rp >= 0 ? rp + 1 : src.length;
                 skipWs();
                 if (src[i] === ';') {
@@ -805,7 +1201,8 @@ const parseBlock = (src, baseLine, warnings) => {
         if (!stmt.text || isBoilerplate(stmt.text)) {
             continue;
         }
-        const parsed = parseSimpleStmt(stmt.text);
+        markText = stmt.text;
+        const parsed = parseStatement(stmt.text);
         if (parsed === null) {
             warnings.push({line: stmt.line, text: stmt.text});
             out.push(createBlock('comment', {text: stmt.text}));
@@ -830,12 +1227,13 @@ const parseBlock = (src, baseLine, warnings) => {
             return null;
         }
         const head = src.slice(lp + 1, rp).trim();
+        const headLine = lineAt(i);
         i = rp + 1;
         const body = readBody();
         const thenBlocks = parseBlock(body.text, body.line, warnings);
         let elseBlocks = [];
-        skipWs();
-        if (/^else\b/.test(src.slice(i))) {
+        if (/^else\b/.test(src.slice(skipTrivia(src, i)))) {
+            i = skipTrivia(src, i);
             i += 4;
             skipWs();
             if (/^if\s*\(/.test(src.slice(i))) {
@@ -845,7 +1243,7 @@ const parseBlock = (src, baseLine, warnings) => {
                 elseBlocks = parseBlock(eb.text, eb.line, warnings);
             }
         }
-        return [createBlock('if', {cond: translateExpr(head), then: thenBlocks, 'else': elseBlocks})];
+        return [createBlock('if', {cond: convertHead(head, headLine, warnings), then: thenBlocks, 'else': elseBlocks})];
     }
 
     stamp();
@@ -864,12 +1262,16 @@ const parseParams = (paramStr) => {
         return [];
     }
     return splitTop(trimmed, ',').map((p) => {
-        const isMatrix = /\[\]\[\]|\[,\]|vector\s*<\s*(?:std::)?vector/i.test(p);
+        const isMatrix = /\[[^\]]*\]\s*\[|\[,\]|vector\s*<\s*(?:std::)?vector/i.test(p);
         const isArray = isMatrix || /\[\]|\[[^\]]*\]|\*|vector\s*</i.test(p);
         const clean = p.replace(/\[[^\]]*\]/g, '').replace(/[&*]/g, ' ').trim();
         const parts = clean.split(/\s+/).filter(Boolean);
         const name = parts.pop() || 'x';
         const type = mapType(parts.join(' ')) || 'Integer';
+        if (strict && parts.includes('char') && !isMatrix) {
+            // A text of C.
+            return isArray ? textOf({name, type}) : {name, type};
+        }
         return {name, type, ...(isArray ? {array: true} : {}), ...(isMatrix ? {matrix: true} : {})};
     });
 };
@@ -878,26 +1280,30 @@ const parseParams = (paramStr) => {
  * Extract top-level functions (unwrapping Java/C# class wrappers if present).
  *
  * @param {string} src
- * @returns {{functions: Array, loose: string}}
+ * @returns {{functions: Array, loose: string, rest: string}} rest is what stands outside the functions, on its lines
  */
 const extractFunctions = (src) => {
     // Strip single-line preprocessor directives.
-    let work = src.replace(/^\s*#.*$/gm, '');
+    let work = src.replace(/^[ \t]*#.*$/gm, '');
+    let wrapped = false;
     // Unwrap outer class { ... } wrapper (Java / C#).
     const cls = work.match(/^\s*(?:(?:using|import|package)\s+[^;]+;\s*)*(?:public\s+|internal\s+)?(?:static\s+)?class\s+\w+\s*\{/);
     if (cls) {
         const openIdx = work.indexOf('{', cls.index);
         const closeIdx = matchDelim(work, openIdx, '{', '}');
         if (closeIdx > openIdx) {
-            work = work.slice(openIdx + 1, closeIdx);
+            // The lines before the class stay, so the blocks keep the numbers of their lines.
+            work = work.slice(0, openIdx + 1).replace(/[^\n]/g, '') + work.slice(openIdx + 1, closeIdx);
+            wrapped = true;
         }
     }
     const fnRe = new RegExp(
-        '(?:^|\\n)\\s*(?:(?:public|private|protected|internal|static|inline|virtual)\\s+)*' +
-        '(void|int|long|double|float|bool|boolean|string|String|char)\\s+([A-Za-z_]\\w*)\\s*\\(([^)]*)\\)\\s*\\{', 'g'
+        '(?:^|\\n)\\s*(?:(?:public|private|protected|internal|static|inline|virtual|const|unsigned|signed|long|short)\\s+)*' +
+        '(void|int|long|short|double|float|bool|boolean|string|String|char)\\s+([A-Za-z_]\\w*)\\s*\\(([^)]*)\\)\\s*\\{', 'g'
     );
     const functions = [];
     let matchedAny = false;
+    let rest = work;
     let m = fnRe.exec(work);
     while (m) {
         const openIdx = m.index + m[0].length - 1;
@@ -906,6 +1312,7 @@ const extractFunctions = (src) => {
             break;
         }
         matchedAny = true;
+        rest = rest.slice(0, m.index) + rest.slice(m.index, closeIdx + 1).replace(/[^\n]/g, ' ') + rest.slice(closeIdx + 1);
         const retRaw = m[1];
         const name = m[2];
         const paramsRaw = m[3];
@@ -924,7 +1331,143 @@ const extractFunctions = (src) => {
         fnRe.lastIndex = closeIdx + 1;
         m = fnRe.exec(work);
     }
-    return {functions, loose: matchedAny ? '' : work};
+    return {functions, loose: matchedAny ? '' : work, rest: matchedAny && !wrapped ? rest : ''};
+};
+
+/**
+ * Put the values of the constants made with #define into the code; a macro with parameters is reported.
+ *
+ * @param {string} src
+ * @param {Array} warnings
+ * @returns {string}
+ */
+const applyDefines = (src, warnings) => {
+    const values = new Map();
+    src.split('\n').forEach((text, i) => {
+        const m = /^\s*#\s*define\s+([A-Za-z_]\w*)(\(?)(.*)$/.exec(text);
+        if (/^\s*#\s*(?:if|ifdef|ifndef|elif|else|undef)\b/.test(text)) {
+            // Which lines are compiled is not decided here.
+            warnings.push({line: i + 1, text: text.trim()});
+        } else if (m && m[2]) {
+            warnings.push({line: i + 1, text: text.trim()});
+        } else if (m) {
+            const value = m[3].replace(/\/\/.*$|\/\*.*?\*\//g, '').trim();
+            if (value) {
+                values.set(m[1], /^(?:[\w.]+|"[^"]*"|'[^']*'|\(.*\))$/.test(value) ? value : `(${value})`);
+            }
+        }
+    });
+    return putValues(src, values);
+};
+
+/**
+ * Replace names by values, outside texts, comments and lines of the preprocessor.
+ *
+ * @param {string} src
+ * @param {Map<string, string>} values
+ * @returns {string}
+ */
+const putValues = (src, values) => {
+    let out = src;
+    // A constant may use another one.
+    for (let round = 0; values.size && round < 3; round++) {
+        const visible = maskText(out).replace(/^[ \t]*#.*$/gm, (m) => ' '.repeat(m.length));
+        const re = /(?<![\w.])[A-Za-z_]\w*/g;
+        let made = '';
+        let last = 0;
+        for (let m = re.exec(visible); m; m = re.exec(visible)) {
+            if (values.has(m[0])) {
+                made += out.slice(last, m.index) + values.get(m[0]);
+                last = m.index + m[0].length;
+            }
+        }
+        out = made + out.slice(last);
+    }
+    return out;
+};
+
+/**
+ * What stands outside the functions: constants go into the code; with only main() the variables become its variables;
+ * the rest (variables shared by functions, structures) has no place in a flowchart and is reported.
+ *
+ * @param {string} rest
+ * @param {Array} functions their code changes when it uses the constants
+ * @param {Array} warnings
+ * @returns {Array} blocks for the start of the main function
+ */
+const parseGlobals = (rest, functions, warnings) => {
+    const at = (pos) => rest.slice(0, pos).split('\n').length;
+    const blank = (m) => m.replace(/[^\n]/g, ' ');
+    const constants = new Map();
+    let text = rest.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, blank)
+        // Structures, functions with an unknown type, then declarations of functions.
+        .replace(/^[ \t]*(?:typedef\s+)?(?:struct|union|enum|class)\b[^;{]*\{[^}]*\}[^;]*;?/gm, (m, pos) => {
+            warnings.push({line: at(pos), text: m.trim().split('\n')[0]});
+            return blank(m);
+        });
+    for (let m = /^[ \t]*[A-Za-z_][^;={}]*\)\s*\{/m.exec(text); m; m = /^[ \t]*[A-Za-z_][^;={}]*\)\s*\{/m.exec(text)) {
+        const close = matchDelim(text, m.index + m[0].length - 1, '{', '}');
+        const end = close < 0 ? text.length : close + 1;
+        warnings.push({line: at(m.index), text: m[0].trim().split('\n')[0]});
+        text = text.slice(0, m.index) + blank(text.slice(m.index, end)) + text.slice(end);
+    }
+    text = text.replace(/^[ \t]*(?:using|typedef)\b[^;]*;/gm, blank)
+        .replace(/^[ \t]*[A-Za-z_][\w \t*]*\([^;{}]*\)\s*;/gm, blank)
+        .replace(/^[ \t]*(?:static\s+)?const\s+[A-Za-z][\w \t]*?\b([A-Za-z_]\w*)\s*=\s*([^;,{}]+);/gm, (m, name, value) => {
+            constants.set(name, /^[\w.]+$/.test(value.trim()) ? value.trim() : `(${value.trim()})`);
+            return blank(m);
+        });
+    functions.forEach((f) => {
+        f.bodyText = putValues(f.bodyText, constants);
+    });
+    const found = [];
+    const blocks = parseBlock(putValues(text, constants), 1, found);
+    warnings.push(...found);
+    if (functions.length === 1) {
+        return blocks.filter((b) => b.type !== 'comment');
+    }
+    const lines = new Set(found.map((w) => w.line));
+    blocks.map((b) => origin.get(b)).filter((o) => !lines.has(o.line) && lines.add(o.line))
+        .forEach((o) => warnings.push({line: o.line, text: o.text}));
+    return [];
+};
+
+/**
+ * The main function ends without a value: its last return is left out, the others only stop it.
+ *
+ * @param {Object} main
+ */
+const endMain = (main) => {
+    walk(main.body, (b) => {
+        if (b.type === 'return') {
+            b.expr = '';
+        }
+    });
+    if (main.body[main.body.length - 1]?.type === 'return') {
+        main.body.pop();
+    }
+};
+
+/**
+ * Names that differ only in the size of their letters (n and N) are one variable in a flowchart: they are reported.
+ *
+ * @param {Object} fn
+ * @param {Array} warnings
+ */
+const reportSameNames = (fn, warnings) => {
+    const names = new Map(fn.params.map((p) => [p.name.toLowerCase(), p.name]));
+    walk(fn.body, (b) => {
+        if (b.type !== 'declare') {
+            return;
+        }
+        b.name.split(',').map((name) => name.trim()).forEach((name) => {
+            const known = names.get(name.toLowerCase());
+            if (known && known !== name) {
+                warnings.push({...origin.get(b)});
+            }
+            names.set(name.toLowerCase(), name);
+        });
+    });
 };
 
 /**
@@ -934,13 +1477,20 @@ const extractFunctions = (src) => {
  * @param {Object} [opts]
  * @param {string} [opts.name] program name
  * @param {boolean} [opts.lines] every block keeps the number of the line it was made from (block.line)
+ * @param {boolean} [opts.guessed] the types in the code are guessed (JavaScript), so its meaning is not checked
  * @returns {{program: Object, blocks: number, warnings: Array<{line: number, text: string}>}}
  */
 export const importCFamily = (src, opts = {}) => {
     stampLines = Boolean(opts.lines);
     const program = createProgram(opts.name || 'Program');
     const warnings = [];
-    const {functions, loose} = extractFunctions(String(src || ''));
+    strict = !opts.guessed;
+    origin = new WeakMap();
+    texts = new WeakSet();
+    whileOf = new WeakMap();
+    const text = String(src || '').replace(/\r\n?/g, '\n');
+    const {functions, loose, rest} = extractFunctions(strict ? applyDefines(text, warnings) : text);
+    const globals = strict && functions.length ? parseGlobals(rest, functions, warnings) : [];
     if (functions.length) {
         const mainIdx = functions.findIndex((f) => /^main$/i.test(f.name));
         const ordered = mainIdx >= 0 ?
@@ -953,6 +1503,27 @@ export const importCFamily = (src, opts = {}) => {
         }));
     } else if (loose.trim()) {
         program.functions[0].body = parseBlock(loose, 1, warnings);
+    }
+    const [main] = program.functions;
+    main.body.unshift(...globals);
+    if (main.name === 'Main') {
+        endMain(main);
+    }
+    if (strict) {
+        program.functions.forEach((f) => {
+            fixForLoops(f);
+            reportSameNames(f, warnings);
+        });
+        applySemantics(program, {
+            isText: (declared) => texts.has(declared),
+            plainC: /\b(?:printf|scanf)\s*\(|#\s*include\s*<\w+\.h>/.test(text) &&
+                !/\bcout\b|\bcin\b|\bSystem\.|\bConsole\./.test(text),
+            report: (b) => warnings.push({...origin.get(b)}),
+            comment: (b) => createBlock('comment', {text: origin.get(b).text, ...(b.line === undefined ? {} : {line: b.line})}),
+        });
+        const seen = new Set();
+        const unique = warnings.filter((w) => !seen.has(`${w.line} ${w.text}`) && seen.add(`${w.line} ${w.text}`));
+        warnings.splice(0, warnings.length, ...unique.sort((a, b) => a.line - b.line));
     }
     let blocks = 0;
     program.functions.forEach((f) => walk(f.body, () => {

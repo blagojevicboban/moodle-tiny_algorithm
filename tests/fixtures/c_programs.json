@@ -1,0 +1,263 @@
+{
+ "same": [
+  {
+   "name": "max3",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a,b,c,max;\nscanf(\"%d%d%d\",&a,&b,&c);\nmax=a;\nif(b>max) max=b;\nif(c>max) max=c;\nprintf(\"Najveci: %d\\n\",max);\n    return 0;\n}\n",
+   "inputs": [
+    "3",
+    "9",
+    "5"
+   ],
+   "output": "Najveci: 9\n"
+  },
+  {
+   "name": "nestedelse",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a,b;\nscanf(\"%d %d\",&a,&b);\nif(a>0)\n  if(b>0) printf(\"oba\\n\");\n  else printf(\"samo a\\n\");\nelse\n  printf(\"nista\\n\");\n    return 0;\n}\n",
+   "inputs": [
+    "1",
+    "-1"
+   ],
+   "output": "samo a\n"
+  },
+  {
+   "name": "elsecomment",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a=2;\nif(a%2){ // neparan\n printf(\"N\\n\");\n} // kraj\n/* inace */\nelse {\n printf(\"P\\n\");\n}\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "P\n"
+  },
+  {
+   "name": "digits",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint n,s=0,k=0;\nscanf(\"%d\",&n);\nwhile(n){ s+=n%10; n/=10; k++; }\nprintf(\"%d %d %.2f\\n\",s,k,(float)s/k);\n    return 0;\n}\n",
+   "inputs": [
+    "4729"
+   ],
+   "output": "22 4 5.50\n"
+  },
+  {
+   "name": "intdiv",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a=17,b=5; double p=a/b, q=(double)a/b, r=1.0*a/b;\nprintf(\"%d %d %.3f %.3f %.3f\\n\",a/b,a%b,p,q,r);\nprintf(\"%d\\n\",(a+b)/2*3);\nprintf(\"%.1f\\n\",(a+b)/4+0.5);\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "3 2 3.000 3.400 3.400\n33\n5.5\n"
+  },
+  {
+   "name": "prime",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint n,i,prost=1;\nscanf(\"%d\",&n);\nif(n<2) prost=0;\nfor(i=2;i*i<=n;i++)\n  if(n%i==0){ prost=0; break; }\nif(prost) printf(\"prost\\n\"); else printf(\"slozen\\n\");\n    return 0;\n}\n",
+   "inputs": [
+    "91"
+   ],
+   "output": "slozen\n"
+  },
+  {
+   "name": "prime2",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint n,i;\nscanf(\"%d\",&n);\nfor(i=2;i<n;i++) if(n%i==0) break;\nif(i==n) printf(\"prost\\n\"); else printf(\"deli %d\\n\",i);\n    return 0;\n}\n",
+   "inputs": [
+    "13"
+   ],
+   "output": "prost\n"
+  },
+  {
+   "name": "contstep",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint i,j;\nfor(i=0,j=10;i<j;i++,j--){ if(i%2) continue; printf(\"%d-%d \",i,j); }\nprintf(\"\\n\");\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "0-10 2-8 4-6 \n"
+  },
+  {
+   "name": "table",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint i,j;\nfor(i=1;i<=3;i++){\n for(j=1;j<=3;j++)\n  printf(\"%d \",i*j);\n printf(\"\\n\");\n}\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "1 2 3 \n2 4 6 \n3 6 9 \n"
+  },
+  {
+   "name": "nestfor",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint i,j,s=0;\nfor(i=1;i<=4;i++)\n for(j=1;j<=i;j++){ if(j==3) continue; s+=i*j; }\nprintf(\"%d %d %d\",s,i,j);\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "44 5 5"
+  },
+  {
+   "name": "menu",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nchar op; double a,b;\nscanf(\"%lf\",&a);\nscanf(\" %c\",&op);\nscanf(\"%lf\",&b);\nswitch(op){\n case '+': printf(\"%.2f\\n\",a+b); break;\n case '-': printf(\"%.2f\\n\",a-b); break;\n case '*': printf(\"%.2f\\n\",a*b); break;\n case '/':\n  if(b!=0) printf(\"%.2f\\n\",a/b); else printf(\"greska\\n\");\n  break;\n default: printf(\"nepoznato\\n\");\n}\n    return 0;\n}\n",
+   "inputs": [
+    "7.5",
+    "/",
+    "2"
+   ],
+   "output": "3.75\n"
+  },
+  {
+   "name": "fall",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint m,d=0;\nscanf(\"%d\",&m);\nswitch(m){ case 2: d=28; break; case 4: case 6: case 9: case 11: d=30; break; default: d=31; }\nprintf(\"%d\\n\",d);\nswitch(m){ case 4: printf(\"a\"); case 5: printf(\"b\"); case 6: printf(\"c\"); break; case 7: printf(\"d\"); default: printf(\"e\"); }\n    return 0;\n}\n",
+   "inputs": [
+    "4"
+   ],
+   "output": "30\nabc"
+  },
+  {
+   "name": "fall2",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint m=7;\nswitch(m){ case 7: { int t=m*2; printf(\"%d\",t); } default: printf(\"e\"); }\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "14e"
+  },
+  {
+   "name": "ascii",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nchar c='a'; int i;\nprintf(\"%c %d\\n\",c,c);\nc=c+1; printf(\"%c\\n\",c);\nif(c>='a' && c<='z') c=c-'a'+'A';\nprintf(\"%c %d\\n\",c,c-'A');\nfor(i=65;i<70;i++) printf(\"%c\",i);\nprintf(\"\\n\");\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "a 97\nb\nB 1\nABCDE\n"
+  },
+  {
+   "name": "array",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a[100],n,i,max,poz=0;\nscanf(\"%d\",&n);\nfor(i=0;i<n;i++) scanf(\"%d\",&a[i]);\nmax=a[0];\nfor(i=1;i<n;i++) if(a[i]>max){ max=a[i]; poz=i; }\nprintf(\"%d na %d\\n\",max,poz);\nfor(i=n-1;i>=0;i--) printf(\"%d \",a[i]);\n    return 0;\n}\n",
+   "inputs": [
+    "4",
+    "5",
+    "9",
+    "2",
+    "7"
+   ],
+   "output": "9 na 1\n7 2 9 5 "
+  },
+  {
+   "name": "define",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n#define MAX 5\n#define PI 3.14 // pribl.\n#define DVA MAX*2\nint main(void)\n{\nint a[MAX]={3,1,2},i,s=0;\nfor(i=0;i<MAX;i++) s+=a[i];\nprintf(\"%d %.2f %d\\n\",s,PI*2,DVA);\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "6 6.28 10\n"
+  },
+  {
+   "name": "glob",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\nint brojac = 5;\nconst int N = 10;\nint main(void)\n{\nbrojac++;\nbrojac+=N;\nprintf(\"%d\\n\",brojac);\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "16\n"
+  },
+  {
+   "name": "func",
+   "code": "#include <stdio.h>\nint nzd(int a, int b);\nint prost(int n)\n{\n  int i;\n  if (n < 2) return 0;\n  for (i = 2; i <= n / 2; i++)\n    if (n % i == 0) return 0;\n  return 1;\n}\nint nzd(int a, int b) { while (b != 0) { int r = a % b; a = b; b = r; } return a; }\ndouble prosek(int a[], int n) { int i, s = 0; for (i = 0; i < n; i++) s += a[i]; return (double) s / n; }\nvoid crta(int n) { for (int i = 0; i < n; i++) printf(\"-\"); printf(\"\\n\"); }\nint main() {\n  int x[4] = {1, 2, 3, 4};\n  crta(5);\n  printf(\"%d %d %d %.3f\\n\", nzd(48, 36), prost(7), prost(9), prosek(x, 4));\n  if (!prost(8) && nzd(4, 6) == 2) printf(\"da\\n\");\n  return 0;\n}\n",
+   "inputs": [],
+   "output": "-----\n12 1 0 2.500\nda\n"
+  },
+  {
+   "name": "tern",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a=4,b=9,m,ok;\nm = a>b ? a : b;\nok = a<b;\nint z = (a==4) ? 1 : (b==9) ? 2 : 3;\nprintf(\"%d %d %d\\n\",m,ok,z);\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "9 1 1\n"
+  },
+  {
+   "name": "matrix",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a[2][3]={{1,2,3},{4,5,6}},i,j,s=0;\nfor(i=0;i<2;i++){ for(j=0;j<3;j++) s+=a[i][j]; }\nprintf(\"%d %d\\n\",s,a[1][2]);\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "21 6\n"
+  },
+  {
+   "name": "dowh",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint n,p=1;\ndo { printf(\"n? \"); scanf(\"%d\",&n); } while(n<1 || n>10);\ndo { p*=n; n--; } while(n>0);\nprintf(\"%d\\n\",p);\n    return 0;\n}\n",
+   "inputs": [
+    "0",
+    "5"
+   ],
+   "output": "n? n? 120\n"
+  },
+  {
+   "name": "fmath",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\ndouble a=3,b=4;\nprintf(\"%.2f %.1f %.0f\\n\",sqrt(a*a+b*b),pow(2,10),fabs(-2.5)*2);\nint k=(int)3.9; int r=-7/2; printf(\"%d %d %d %f\\n\",k,r,-7%3,1/3.0);\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "5.00 1024.0 5\n3 -3 -1 0.333333\n"
+  },
+  {
+   "name": "str",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nchar ime[20]; int g;\nscanf(\"%s\",ime);\nscanf(\"%d\",&g);\nprintf(\"\\nZdravo \\\"%s\\\", 100%% %5d\\n\",ime,g);\nputs(\"kraj\");\n    return 0;\n}\n",
+   "inputs": [
+    "Ana",
+    "12345"
+   ],
+   "output": "\nZdravo \"Ana\", 100% 12345\nkraj\n"
+  },
+  {
+   "name": "modloop",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint i,n=10;\nfor(i=0;i<n;i++){ if(i==3) i=7; n--; printf(\"%d \",i); }\nprintf(\"| %d %d\",i,n);\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "0 1 2 7 | 8 6"
+  },
+  {
+   "name": "sort",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a[5]={5,2,9,1,7},i,j,t;\nfor(i=0;i<4;i++)\n for(j=i+1;j<5;j++)\n  if(a[i]>a[j]){\n   t=a[i]; a[i]=a[j]; a[j]=t;\n  }\nfor(i=0;i<5;i++) printf(\"%d%s\",a[i],\" \");\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "1 2 5 7 9 "
+  },
+  {
+   "name": "early",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint n;\nscanf(\"%d\",&n);\nif(n<=0){ printf(\"greska\\n\"); return 1; }\nprintf(\"%d\\n\",n*n);\n    return 0;\n}\n",
+   "inputs": [
+    "-3"
+   ],
+   "output": "greska\n"
+  },
+  {
+   "name": "longs",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nunsigned int u=7; long long f=1; int i; short k=2; const int D=3;\nfor(i=1;i<=10;i++) f*=i;\nprintf(\"%lld %u %d\\n\",f,u/k,D);\n    return 0;\n}\n",
+   "inputs": [],
+   "output": "3628800 3 3\n"
+  },
+  {
+   "name": "matpar",
+   "code": "#include <stdio.h>\nvoid ispis(int B[][3], int n)\n{\n  int i, j;\n  for (i = 0; i < n; i++)\n  {\n    for (j = 0; j < 3; j++) printf(\"%d \", B[i][j]);\n    printf(\"\\n\");\n  }\n}\nint main(void)\n{\n  int A[2][3] = {{1, 2, 3}, {4, 5, 6}};\n  ispis(A, 2);\n  return 0;\n}\n",
+   "inputs": [],
+   "output": "1 2 3 \n4 5 6 \n"
+  }
+ ],
+ "reported": [
+  {
+   "name": "zeros",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint d=1;\nprintf(\"%02d\\n\",d);\n    return 0;\n}\n"
+  },
+  {
+   "name": "cut",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nchar s[]=\"Pera\";\nprintf(\"%.3s\\n\",s);\n    return 0;\n}\n"
+  },
+  {
+   "name": "textptr",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nchar s[]=\"Zdravo\";\nputs(s+3);\n    return 0;\n}\n"
+  },
+  {
+   "name": "ifdef",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\n#if defined(A)\nprintf(\"a\");\n#else\nprintf(\"b\");\n#endif\n    return 0;\n}\n"
+  },
+  {
+   "name": "ptr",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint x=5,*p=&x;\n*p=7;\nprintf(\"%d\\n\",*p);\n    return 0;\n}\n"
+  },
+  {
+   "name": "bits",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a=6,b=3;\nprintf(\"%d %d\\n\",a&b,a<<1);\n    return 0;\n}\n"
+  },
+  {
+   "name": "sizeof",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a[4];\nprintf(\"%d\\n\",(int)(sizeof(a)/sizeof(a[0])));\n    return 0;\n}\n"
+  },
+  {
+   "name": "chain",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a,b;\na=b=4;\nprintf(\"%d\\n\",a+b);\n    return 0;\n}\n"
+  },
+  {
+   "name": "post",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint i=1,x;\nx=i++ + 2;\nprintf(\"%d %d\\n\",x,i);\n    return 0;\n}\n"
+  },
+  {
+   "name": "struct",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\nstruct T { int x; };\nint main(void)\n{\nstruct T t; t.x=1; printf(\"%d\\n\",t.x);\n    return 0;\n}\n"
+  },
+  {
+   "name": "condassign",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a=0;\nif(a=5) printf(\"%d\\n\",a);\n    return 0;\n}\n"
+  },
+  {
+   "name": "glob",
+   "code": "#include <stdio.h>\nint g=1;\nvoid f(){ g++; }\nint main(){ f(); printf(\"%d\\n\",g); return 0; }\n"
+  },
+  {
+   "name": "hex",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nint a=0xFF;\nprintf(\"%x\\n\",a);\n    return 0;\n}\n"
+  },
+  {
+   "name": "strend",
+   "code": "#include <stdio.h>\n#include <math.h>\n#include <string.h>\n\nint main(void)\n{\nchar s[10]=\"abc\"; int i=0;\nwhile(s[i]!='\\0') i++;\nprintf(\"%d\\n\",i);\n    return 0;\n}\n"
+  }
+ ]
+}

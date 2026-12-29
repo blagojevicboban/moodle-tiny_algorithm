@@ -135,4 +135,4 @@ export const jsToCFamily = (src) => {
  * @param {Object} [opts] options passed to importCFamily
  * @returns {{program: Object, blocks: number, skipped: Array, lines: ?Map}}
  */
-export const importJavaScript = (src, opts = {}) => importCFamily(jsToCFamily(src), opts);
+export const importJavaScript = (src, opts = {}) => importCFamily(jsToCFamily(src), {...opts, guessed: true});

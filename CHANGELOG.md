@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.50.0 - 2026-12-30 (stable)
+
+- **Code to diagram for C, C++, Java and C# keeps the meaning of the code:** whole-number division, numbers as conditions, characters as numbers, `case` without `break`, `return 0` inside functions, the value of the counter after a `for` loop, several variables in the header of `for`, `a ? b : c`, `#define` constants, variables outside `main`, matrices with values, C texts (`char s[20]`) and the decimals of `printf("%.2f")`.
+- A statement without an exact counterpart (pointers, bit operators, `i++` inside an expression, structures) becomes a comment and is listed, also where it was changed without a word before.
+- Fixed: a loop directly inside another loop without braces, and `else` after a comment.
+
 ## 2.49.2 - 2026-12-28 (stable)
 
 - **Fixed: the Code panel showed an error instead of the program** in every programming language since 2.49.0 (only pseudo-code worked). Copy, Download, Run the code and Open in CodeLab got the same error text.
