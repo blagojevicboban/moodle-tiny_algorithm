@@ -847,7 +847,7 @@ const fixForLoops = (fn) => {
             const changed = new Set();
             walk(b.body, (x) => {
                 if (x.type === 'input' || x.type === 'assign') {
-                    changed.add(/^\w+/.exec(x.target)?.[0]);
+                    changed.add(x.target.replace(/\W.*$/, ''));
                 } else if (x.type === 'for') {
                     changed.add(x.variable);
                 }
